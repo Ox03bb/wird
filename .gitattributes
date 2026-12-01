@@ -1,2 +1,2 @@
-*.html linguist-language=QML
+*.html -linguist-detectable
 *.xml -linguist-detectable
