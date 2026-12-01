@@ -1,0 +1,5 @@
+find_package(Qt6 REQUIRED COMPONENTS Test)
+add_executable(tst_wird tst_wird.cpp)
+target_link_libraries(tst_wird PRIVATE wird_core Qt6::Test)
+target_compile_definitions(tst_wird PRIVATE WIRD_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
+add_test(NAME tst_wird COMMAND tst_wird)

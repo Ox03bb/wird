@@ -1,28 +1,40 @@
 #include "quranmodel.h"
 
-#include <QFile>
-#include <QXmlStreamReader>
 #include <QDebug>
+#include <QFile>
+#include <QVariantMap>
+#include <QXmlStreamReader>
+
+namespace {
+// 1 = Meccan, 0 = Medinan (traditional classification, as in Tanzil metadata).
+const char kMeccan[] =
+    "100001100111011111111010111111110111111111111100011111010000000000"
+    "111111111011111111111111111111100111111111101111";
+}
 
 QuranModel::QuranModel(QObject *parent)
     : QObject(parent)
 {
-    // qt_add_qml_module places this resource under the module URI by default.
+    // qt_add_qml_module places resources under the module URI.
     if (!load(QStringLiteral(":/qt/qml/Wird/data/quran.xml"))) {
-        // Keep a development-tree fallback for running from the repository root.
         const QString firstError = m_error;
+        // Development-tree fallback when running from the repository root.
         if (!load(QStringLiteral("data/quran.xml")))
             m_error = firstError + QStringLiteral("; fallback failed: ") + m_error;
     }
-
     if (!m_error.isEmpty())
         qCritical().noquote() << "Wird Quran data error:" << m_error;
     else
-        qInfo() << "Wird Quran loaded:" << m_surahs.size() << "surahs;"
-                << [&]() { int n = 0; for (const auto &s : m_surahs) n += s.toMap().value("ayahCount").toInt(); return n; }()
-                << "ayahs";
+        buildSummary();
+}
 
-    setSelectedSuraIndex(1);
+QuranModel::QuranModel(const QString &xmlPath, QObject *parent)
+    : QObject(parent)
+{
+    if (load(xmlPath))
+        buildSummary();
+    else
+        qCritical().noquote() << "Wird Quran data error:" << m_error;
 }
 
 bool QuranModel::load(const QString &path)
@@ -33,38 +45,25 @@ bool QuranModel::load(const QString &path)
         return false;
     }
 
-    QVariantList parsedSurahs;
+    QVector<Surah> parsed;
     QXmlStreamReader xml(&file);
     while (!xml.atEnd()) {
         xml.readNext();
         if (!xml.isStartElement() || xml.name() != QLatin1String("sura"))
             continue;
 
-        const auto attrs = xml.attributes();
-        const int suraIndex = attrs.value(QLatin1String("index")).toInt();
-        const QString suraName = attrs.value(QLatin1String("name")).toString();
-        QVariantList parsedAyahs;
-
+        Surah s;
+        s.name = xml.attributes().value(QLatin1String("name")).toString();
         while (xml.readNextStartElement()) {
             if (xml.name() == QLatin1String("aya")) {
-                const auto ayaAttrs = xml.attributes();
-                QVariantMap aya;
-                aya.insert(QStringLiteral("ayahIndex"), ayaAttrs.value(QLatin1String("index")).toString());
-                aya.insert(QStringLiteral("ayahText"), ayaAttrs.value(QLatin1String("text")).toString());
-                aya.insert(QStringLiteral("bismillah"), ayaAttrs.value(QLatin1String("bismillah")).toString());
-                parsedAyahs.append(aya);
-                xml.skipCurrentElement();
-            } else {
-                xml.skipCurrentElement();
+                const auto attrs = xml.attributes();
+                if (s.ayahs.isEmpty())
+                    s.bismillah = attrs.value(QLatin1String("bismillah")).toString();
+                s.ayahs.append(attrs.value(QLatin1String("text")).toString());
             }
+            xml.skipCurrentElement();
         }
-
-        QVariantMap sura;
-        sura.insert(QStringLiteral("suraIndex"), suraIndex);
-        sura.insert(QStringLiteral("suraName"), suraName);
-        sura.insert(QStringLiteral("ayahCount"), parsedAyahs.size());
-        sura.insert(QStringLiteral("ayahs"), parsedAyahs);
-        parsedSurahs.append(sura);
+        parsed.append(s);
     }
 
     if (xml.hasError()) {
@@ -72,22 +71,61 @@ bool QuranModel::load(const QString &path)
                       .arg(xml.lineNumber()).arg(xml.columnNumber()).arg(xml.errorString());
         return false;
     }
-    if (parsedSurahs.isEmpty()) {
-        m_error = QStringLiteral("The XML file contains no <sura> elements.");
+    if (parsed.size() != kSurahCount) {
+        m_error = QStringLiteral("Expected %1 surahs but found %2.").arg(kSurahCount).arg(parsed.size());
         return false;
     }
+    for (int i = 0; i < parsed.size(); ++i)
+        parsed[i].meccan = kMeccan[i] == '1';
 
-    m_surahs = parsedSurahs;
+    m_surahs = parsed;
     m_error.clear();
     return true;
 }
 
-void QuranModel::setSelectedSuraIndex(int index)
+void QuranModel::buildSummary()
 {
-    if (index < 1 || index > m_surahs.size() || index == m_selectedSuraIndex)
-        return;
+    m_surahList.clear();
+    m_totalAyahs = 0;
+    for (int i = 0; i < m_surahs.size(); ++i) {
+        const Surah &s = m_surahs.at(i);
+        QVariantMap m;
+        m.insert(QStringLiteral("number"), i + 1);
+        m.insert(QStringLiteral("name"), s.name);
+        m.insert(QStringLiteral("ayahCount"), int(s.ayahs.size()));
+        m.insert(QStringLiteral("meccan"), s.meccan);
+        m_surahList.append(m);
+        m_totalAyahs += s.ayahs.size();
+    }
+}
 
-    m_selectedSuraIndex = index;
-    m_ayahs = m_surahs.at(index - 1).toMap().value(QStringLiteral("ayahs")).toList();
-    emit ayahsChanged();
+QVector<int> QuranModel::ayahCounts() const
+{
+    QVector<int> counts(kSurahCount, 0);
+    for (int i = 0; i < m_surahs.size() && i < kSurahCount; ++i)
+        counts[i] = m_surahs.at(i).ayahs.size();
+    return counts;
+}
+
+int QuranModel::ayahCount(int surah) const
+{
+    return (surah >= 1 && surah <= m_surahs.size()) ? int(m_surahs.at(surah - 1).ayahs.size()) : 0;
+}
+
+QString QuranModel::surahName(int surah) const
+{
+    return (surah >= 1 && surah <= m_surahs.size()) ? m_surahs.at(surah - 1).name : QString();
+}
+
+QString QuranModel::ayahText(int surah, int ayah) const
+{
+    if (surah < 1 || surah > m_surahs.size())
+        return {};
+    const QStringList &a = m_surahs.at(surah - 1).ayahs;
+    return (ayah >= 1 && ayah <= a.size()) ? a.at(ayah - 1) : QString();
+}
+
+QString QuranModel::bismillah(int surah) const
+{
+    return (surah >= 1 && surah <= m_surahs.size()) ? m_surahs.at(surah - 1).bismillah : QString();
 }
