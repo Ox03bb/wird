@@ -6,6 +6,7 @@ namespace {
 const QStringList kStyles{"brown", "red", "honey", "blue"};
 const QStringList kModes{"light", "dark", "auto"};
 const QStringList kSizes{"s", "m", "l"};
+const QStringList kSurahsViews{"list", "grid"};
 }
 
 AppSettings::AppSettings(QObject *parent) : QObject(parent) { init(); }
@@ -21,9 +22,11 @@ void AppSettings::init()
     const QString style = m_store.value("appearance/style", m_style).toString();
     const QString mode = m_store.value("appearance/mode", m_mode).toString();
     const QString size = m_store.value("reading/fontSize", m_fontSize).toString();
+    const QString surahsView = m_store.value("reading/surahsView", m_surahsView).toString();
     if (kStyles.contains(style)) m_style = style;
     if (kModes.contains(mode)) m_mode = mode;
     if (kSizes.contains(size)) m_fontSize = size;
+    if (kSurahsViews.contains(surahsView)) m_surahsView = surahsView;
     m_reminder = m_store.value("reminder/enabled", false).toBool();
     m_hour = qBound(0, m_store.value("reminder/hour", 20).toInt(), 23);
     m_minute = qBound(0, m_store.value("reminder/minute", 0).toInt(), 59);
@@ -51,6 +54,14 @@ void AppSettings::setFontSize(const QString &v)
     m_fontSize = v;
     m_store.setValue("reading/fontSize", v);
     emit fontSizeChanged();
+}
+
+void AppSettings::setSurahsView(const QString &v)
+{
+    if (!kSurahsViews.contains(v) || v == m_surahsView) return;
+    m_surahsView = v;
+    m_store.setValue("reading/surahsView", v);
+    emit surahsViewChanged();
 }
 
 void AppSettings::setReminderEnabled(bool v)

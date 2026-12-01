@@ -19,7 +19,9 @@ Item {
                 + "M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1",
         "check": "M5 12l5 5 9-10",
         "plus": "M5 12h14M12 5v14",
-        "minus": "M5 12h14"
+        "minus": "M5 12h14",
+        "list": "M4 5h2M4 12h2M4 19h2M10 5h10M10 12h10M10 19h10",
+        "grid": "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"
     })
 
     Shape {
