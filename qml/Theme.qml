@@ -5,6 +5,10 @@ import QtQuick
 QtObject {
     id: root
 
+    property SystemPalette systemPalette: SystemPalette {
+        colorGroup: SystemPalette.Active
+    }
+
     property string style: "brown"      // brown | red | honey | blue
     property string mode: "auto"        // light | dark | auto
     property bool systemDark: false
@@ -28,12 +32,24 @@ QtObject {
     readonly property var styles: ({
         brown: {
             label: "رَقّ بني",
-            light: merge(paper, { accent: "#5E3814", orn: "#8E2A18", h: ["#E4D2A4", "#B29064", "#93704A", "#745233", "#543417"] }),
-            dark: merge(leather, { accent: "#D6A55C", orn: "#E28A6C", h: ["#3A2B19", "#6E5230", "#93703F", "#BC9150", "#EABF77"] }) },
+            light: { bg: "#F2EBDD", surface: "#FCF9F1", line: "#D8CCB5", track: "#E9DFC9",
+                     text: "#342B20", muted: "#776A56", accent: "#72502B", onAccent: "#FFF9EF",
+                     orn: "#9A6540", danger: "#9E3D32",
+                     h: ["#E9DFC9", "#D5C2A0", "#B89B70", "#94734A", "#704F2D"] },
+            dark: { bg: "#1B1814", surface: "#26211B", line: "#494035", track: "#383128",
+                    text: "#F0E7D7", muted: "#BFB29B", accent: "#D0A66B", onAccent: "#241A0D",
+                    orn: "#D29A72", danger: "#F09288",
+                    h: ["#383128", "#574632", "#806744", "#AD8754", "#D0A66B"] } },
         red: {
             label: "رَقّ أحمر",
-            light: merge(paper, { accent: "#7E2418", orn: "#7A5008", h: ["#E4D2A4", "#C98B7A", "#B0604F", "#97402F", "#7E2418"] }),
-            dark: merge(leather, { accent: "#E28A6C", orn: "#D6A55C", h: ["#3A2B19", "#824434", "#A55843", "#C9715A", "#F29E84"] }) },
+            light: { bg: "#F5ECEB", surface: "#FFFAF8", line: "#DEC9C8", track: "#EEDCDA",
+                     text: "#382629", muted: "#795E61", accent: "#914957", onAccent: "#FFF8F5",
+                     orn: "#A65B4D", danger: "#A33438",
+                     h: ["#EEDCDA", "#DCC1BE", "#C59691", "#A96D6D", "#874953"] },
+            dark: { bg: "#20171B", surface: "#2D2026", line: "#523943", track: "#402D35",
+                    text: "#F3E8E8", muted: "#C9AEB4", accent: "#D88B91", onAccent: "#2A171D",
+                    orn: "#E2A58A", danger: "#FF9B91",
+                    h: ["#402D35", "#62404A", "#89535B", "#B36C70", "#D88B91"] } },
         honey: {
             label: "رَقّ عسلي",
             light: merge(paper, { accent: "#825507", orn: "#8E2A18", h: ["#E4D2A4", "#B8923F", "#9E7724", "#835C10", "#664404"] }),
@@ -50,7 +66,34 @@ QtObject {
     readonly property var styleIds: ["brown", "red", "honey", "blue"]
 
     function paletteOf(id, isDark) { return styles[id][isDark ? "dark" : "light"] }
-    readonly property var p: paletteOf(style, dark)
+    readonly property var systemColors: {
+        var accent = systemPalette["accent"]
+        if (accent === undefined)
+            accent = systemPalette.highlight
+        var tint = Qt.rgba(accent.r, accent.g, accent.b, 0.22)
+        var danger = dark ? "#FF9B91" : "#9B1C1C"
+        return {
+            bg: systemPalette.window,
+            surface: systemPalette.base,
+            line: systemPalette.mid,
+            track: systemPalette.alternateBase,
+            text: systemPalette.windowText,
+            muted: dark ? Qt.lighter(systemPalette.windowText, 1.35)
+                        : Qt.darker(systemPalette.windowText, 1.35),
+            accent: accent,
+            onAccent: systemPalette.highlightedText,
+            orn: accent,
+            danger: danger,
+            h: [
+                systemPalette.alternateBase,
+                Qt.tint(systemPalette.alternateBase, tint),
+                Qt.tint(systemPalette.alternateBase, Qt.rgba(accent.r, accent.g, accent.b, 0.4)),
+                Qt.tint(systemPalette.alternateBase, Qt.rgba(accent.r, accent.g, accent.b, 0.62)),
+                Qt.tint(systemPalette.alternateBase, Qt.rgba(accent.r, accent.g, accent.b, 0.84))
+            ]
+        }
+    }
+    readonly property var p: mode === "auto" ? systemColors : paletteOf(style, dark)
 
     readonly property color bg: p.bg
     readonly property color surface: p.surface

@@ -230,7 +230,7 @@ Flickable {
                 wrapMode: Text.WordWrap
                 px: 12; role: "muted"
                 text: settings.mode === "auto"
-                      ? "يتبع إعداد النظام، وهو الآن " + (Theme.dark ? "ليلي" : "فاتح")
+                      ? "يتبع ألوان النظام، وهو الآن " + (Theme.dark ? "ليلي" : "فاتح")
                       : "اختر «تلقائي» ليتبع إعداد النظام"
             }
         }
