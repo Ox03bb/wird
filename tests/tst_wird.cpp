@@ -207,14 +207,16 @@ private slots:
             AppSettings a(ini);
             QCOMPARE(a.style(), QStringLiteral("brown"));
             QCOMPARE(a.mode(), QStringLiteral("auto"));
-            a.setStyle("blue"); a.setMode("dark"); a.setFontSize("l");
-            a.setStyle("bogus"); a.setMode("x"); a.setFontSize("xl");     // rejected
+            QCOMPARE(a.surahsView(), QStringLiteral("list"));
+            a.setStyle("blue"); a.setMode("dark"); a.setFontSize("l"); a.setSurahsView("grid");
+            a.setStyle("bogus"); a.setMode("x"); a.setFontSize("xl"); a.setSurahsView("bogus");  // rejected
             a.setReminderEnabled(true); a.setReminderHour(99); a.setReminderMinute(30);
         }
         AppSettings b(ini);
         QCOMPARE(b.style(), QStringLiteral("blue"));
         QCOMPARE(b.mode(), QStringLiteral("dark"));
         QCOMPARE(b.fontSize(), QStringLiteral("l"));
+        QCOMPARE(b.surahsView(), QStringLiteral("grid"));
         QVERIFY(b.reminderEnabled());
         QCOMPARE(b.reminderHour(), 23);
         QCOMPARE(b.reminderMinute(), 30);
