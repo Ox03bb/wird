@@ -29,6 +29,8 @@ public:
     bool isValid() const { return m_error.isEmpty(); }
     // Always kSurahCount entries (zeros if loading failed).
     QVector<int> ayahCounts() const;
+    QVector<int> pageStarts() const;
+    QVector<int> hizbStarts() const;
 
     Q_INVOKABLE int ayahCount(int surah) const;
     Q_INVOKABLE QString surahName(int surah) const;

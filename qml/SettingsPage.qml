@@ -22,6 +22,7 @@ Flickable {
 
     readonly property var modes: [["light", "فاتح"], ["dark", "ليلي"], ["auto", "تلقائي"]]
     readonly property var sizes: [["s", "صغير"], ["m", "متوسط"], ["l", "كبير"]]
+    readonly property var goalUnits: [["ayah", "آية"], ["page", "صفحة"], ["hizb", "حزب"]]
     readonly property bool resolvedDark: Theme.dark
 
     component Section: Card {
@@ -239,15 +240,29 @@ Flickable {
             title: "القراءة"
             RowLayout {
                 Layout.fillWidth: true
-                Txt { text: "ورد اليوم"; px: 14; semi: true }
+                Txt { text: "وردك اليومي"; px: 14; semi: true }
                 Item { Layout.fillWidth: true }
                 Stepper {
                     value: store.dailyGoal
-                    from: 1; to: 100
-                    display: Format.ayatText(value)
+                    from: 1; to: store.dailyGoalMax
+                    display: Format.dailyGoalText(store.dailyGoalUnit, value)
                     decreaseLabel: "تقليل ورد اليوم"
                     increaseLabel: "زيادة ورد اليوم"
                     onMoved: (v) => store.dailyGoal = v
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                Repeater {
+                    model: page.goalUnits
+                    delegate: ChoiceButton {
+                        required property var modelData
+                        Layout.fillWidth: true; Layout.preferredWidth: 1
+                        text: modelData[1]
+                        selected: store.dailyGoalUnit === modelData[0]
+                        onClicked: store.dailyGoalUnit = modelData[0]
+                    }
                 }
             }
             Txt { text: "حجم خط الآيات"; px: 14; semi: true }
@@ -360,6 +375,12 @@ Flickable {
                 Layout.fillWidth: true
                 text: "tanzil.net"
                 onClicked: Qt.openUrlExternally("https://tanzil.net")
+            }
+            ChoiceButton {
+                Layout.fillWidth: true
+                text: "المستودع على GitHub"
+                Accessible.name: "فتح مستودع وِرْد على GitHub"
+                onClicked: Qt.openUrlExternally("https://github.com/Ox03bb/wird")
             }
         }
     }

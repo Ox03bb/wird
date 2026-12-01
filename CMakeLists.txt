@@ -19,6 +19,7 @@ add_library(wird_core STATIC
     src/progressstore.cpp
     src/appsettings.cpp
     src/reminder.cpp
+    src/quranunits.h
     includes/quranmodel.h
     includes/progressstore.h
     includes/appsettings.h

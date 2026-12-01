@@ -21,11 +21,16 @@ StreakInfo computeStreaks(const QMap<QDate, int> &days, const QDate &today);
 
 struct Account {
     QString name;
-    int goal = 10;                 // daily goal, in ayahs
+    QString goalUnit = QStringLiteral("ayah");
+    int ayahGoal = 10;
+    int pageGoal = 2;
+    int hizbGoal = 1;
     int surah = 1;                 // reading position
     int ayah = 1;
     QMap<int, int> read;           // surah -> furthest ayah read
     QMap<QDate, int> days;         // date  -> ayahs newly read that day
+    QMap<QDate, int> pages;        // date  -> completed pages
+    QMap<QDate, int> hizbs;        // date  -> completed hizbs
 };
 
 } // namespace Wird
@@ -40,6 +45,8 @@ class ProgressStore final : public QObject
     Q_PROPERTY(int accountCount READ accountCount NOTIFY accountsChanged)
 
     Q_PROPERTY(int dailyGoal READ dailyGoal WRITE setDailyGoal NOTIFY progressChanged)
+    Q_PROPERTY(int dailyGoalMax READ dailyGoalMax NOTIFY progressChanged)
+    Q_PROPERTY(QString dailyGoalUnit READ dailyGoalUnit WRITE setDailyGoalUnit NOTIFY progressChanged)
     Q_PROPERTY(int currentSurah READ currentSurah NOTIFY positionChanged)
     Q_PROPERTY(int currentAyah READ currentAyah NOTIFY positionChanged)
 
@@ -56,20 +63,27 @@ class ProgressStore final : public QObject
 
 public:
     static constexpr int kHistoryDays = 84;   // 12 weeks
-    static constexpr int kMaxGoal = 100;
+    static constexpr int kMaxPageGoal = 604;
+    static constexpr int kMaxHizbGoal = 60;
     static constexpr int kMaxAccounts = 12;
 
     // ayahCounts: one entry per surah. Empty filePath = in-memory only.
     explicit ProgressStore(const QVector<int> &ayahCounts, const QString &filePath = {},
                            QObject *parent = nullptr);
+    ProgressStore(const QVector<int> &ayahCounts, const QString &filePath,
+                  const QVector<int> &pageStarts, const QVector<int> &hizbStarts,
+                  QObject *parent = nullptr);
 
     QVariantList accounts() const;
     int activeAccount() const { return m_active; }
     QString accountName() const { return active().name; }
     int accountCount() const { return int(m_accounts.size()); }
 
-    int dailyGoal() const { return active().goal; }
+    int dailyGoal() const;
+    int dailyGoalMax() const;
     void setDailyGoal(int goal);
+    QString dailyGoalUnit() const { return active().goalUnit; }
+    void setDailyGoalUnit(const QString &unit);
     int currentSurah() const { return active().surah; }
     int currentAyah() const { return active().ayah; }
 
@@ -117,12 +131,17 @@ private:
     const Wird::Account &active() const { return m_accounts.at(m_active); }
     Wird::Account &active() { return m_accounts[m_active]; }
     int ayahCount(int surah) const;
+    int maxGoalForUnit(const QString &unit) const;
+    int globalAyahIndex(int surah, int ayah) const;
+    bool endsUnitAt(const QVector<int> &starts, int globalIndex) const;
     void changedAll();
     void scheduleMidnight();
     void ensureAccount();
     static QString defaultAccountName(int n);
 
     QVector<int> m_counts;
+    QVector<int> m_pageStarts;
+    QVector<int> m_hizbStarts;
     int m_totalAyahs = 0;
     QString m_path;
     QVector<Wird::Account> m_accounts;

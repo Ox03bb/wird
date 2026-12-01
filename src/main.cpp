@@ -41,7 +41,8 @@ int main(int argc, char *argv[])
         dataDir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
 
     QuranModel quran;
-    ProgressStore store(quran.ayahCounts(), QDir(dataDir).filePath(QStringLiteral("progress.json")));
+    ProgressStore store(quran.ayahCounts(), QDir(dataDir).filePath(QStringLiteral("progress.json")),
+                        quran.pageStarts(), quran.hizbStarts());
     AppSettings settings;
     Reminder reminder(&settings, &store);
 

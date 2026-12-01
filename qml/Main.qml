@@ -38,7 +38,8 @@ ApplicationWindow {
     Connections {
         target: reminder
         function onDue() {
-            toast.show("حان وقت وِردك، بقي لك " + Format.ayatText(store.dailyGoal - store.readToday))
+            toast.show("حان وقت وِردك، بقي لك "
+                       + Format.dailyGoalText(store.dailyGoalUnit, store.dailyGoal - store.readToday))
             window.alert(0)
         }
     }

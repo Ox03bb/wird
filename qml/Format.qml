@@ -16,6 +16,13 @@ QtObject {
         return n + (r >= 3 && r <= 10 ? few : many)
     }
     function ayatText(n) { return countWord(n, "آية واحدة", "آيتان", " آيات", " آية") }
+    function dailyGoalText(unit, n) {
+        if (unit === "page")
+            return countWord(n, "صفحة واحدة", "صفحتان", " صفحات", " صفحة")
+        if (unit === "hizb")
+            return countWord(n, "حزب واحد", "حزبان", " أحزاب", " حزباً")
+        return ayatText(n)
+    }
     function daysText(n) {
         return n === 0 ? "0 يوم" : countWord(n, "يوم واحد", "يومان", " أيام", " يوماً")
     }

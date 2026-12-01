@@ -21,6 +21,17 @@ private slots:
         QVERIFY2(q.isValid(), qPrintable(q.error()));
         QCOMPARE(q.totalAyahs(), 6236);
         QCOMPARE(q.surahs().size(), 114);
+        QCOMPARE(q.pageStarts().size(), 604);
+        QCOMPARE(q.hizbStarts().size(), 60);
+        QCOMPARE(q.pageStarts().first(), 1);
+        QCOMPARE(q.pageStarts().at(1), 8);
+        QCOMPARE(q.hizbStarts().at(1), 82);
+        ProgressStore goals(q.ayahCounts(), {}, q.pageStarts(), q.hizbStarts());
+        QCOMPARE(goals.dailyGoalMax(), 6236);
+        goals.setDailyGoalUnit("page");
+        QCOMPARE(goals.dailyGoalMax(), 604);
+        goals.setDailyGoalUnit("hizb");
+        QCOMPARE(goals.dailyGoalMax(), 60);
         QCOMPARE(q.ayahCount(1), 7);
         QCOMPARE(q.ayahCount(2), 286);
         QCOMPARE(q.ayahCount(114), 6);
@@ -140,8 +151,54 @@ private slots:
     void goalIsClamped()
     {
         ProgressStore s(counts());
+        QCOMPARE(s.dailyGoalMax(), 346);
         s.setDailyGoal(0);   QCOMPARE(s.dailyGoal(), 1);
-        s.setDailyGoal(999); QCOMPARE(s.dailyGoal(), 100);
+        s.setDailyGoal(999); QCOMPARE(s.dailyGoal(), 346);
+    }
+
+    void goalMaximumMatchesSelectedUnit()
+    {
+        ProgressStore s(counts(), {}, {1, 4, 8}, {1, 8});
+        QCOMPARE(s.dailyGoalMax(), 346);
+        s.setDailyGoalUnit("page");
+        QCOMPARE(s.dailyGoalMax(), 3);
+        s.setDailyGoal(999);
+        QCOMPARE(s.dailyGoal(), 3);
+        s.setDailyGoalUnit("hizb");
+        QCOMPARE(s.dailyGoalMax(), 2);
+        s.setDailyGoal(999);
+        QCOMPARE(s.dailyGoal(), 2);
+        s.setDailyGoalUnit("ayah");
+        QCOMPARE(s.dailyGoalMax(), 346);
+        QCOMPARE(s.dailyGoal(), 10);
+    }
+
+    void dailyGoalUnitsCountCompletedBoundaries()
+    {
+        ProgressStore s(counts(), {}, {1, 4, 8}, {1, 8});
+        s.setDateOverride(QDate(2026, 12, 1));
+        QSignalSpy goal(&s, &ProgressStore::goalReached);
+
+        s.setDailyGoalUnit("page");
+        s.setDailyGoal(1);
+        s.nextAyah(); s.nextAyah();
+        QCOMPARE(s.readToday(), 0);
+        s.nextAyah();
+        QCOMPARE(s.readToday(), 1);                           // first page ends at global ayah 3
+        QCOMPARE(s.dailyGoal(), 1);
+        QCOMPARE(goal.count(), 1);
+        QCOMPARE(s.history().last().toMap().value("count").toInt(), 3);  // history remains ayah-based
+
+        s.setDailyGoalUnit("hizb");
+        QCOMPARE(s.readToday(), 0);
+        s.nextAyah(); s.nextAyah(); s.nextAyah(); s.nextAyah();
+        QCOMPARE(s.readToday(), 1);                           // first hizb ends at global ayah 7
+        QCOMPARE(goal.count(), 2);
+
+        s.setDailyGoalUnit("ayah");
+        QCOMPARE(s.readToday(), 7);
+        s.setDailyGoalUnit("page");
+        QCOMPARE(s.readToday(), 2);
     }
 
     void persistence()
@@ -149,24 +206,30 @@ private slots:
         QTemporaryDir dir;
         const QString path = dir.filePath("sub/progress.json");
         {
-            ProgressStore s(counts(), path);
+            ProgressStore s(counts(), path, {1, 4, 8}, {1, 8});
             s.setDateOverride(QDate(2026, 12, 1));
             s.setDailyGoal(15);
-            s.nextAyah(); s.nextAyah();
+            s.setDailyGoalUnit("page");
+            s.setDailyGoal(1);
+            s.nextAyah(); s.nextAyah(); s.nextAyah();
             s.addAccount();
             s.renameAccount(QStringLiteral("حساب خاص"));
             s.openSurah(5);
         }
-        ProgressStore s(counts(), path);
+        ProgressStore s(counts(), path, {1, 4, 8}, {1, 8});
         s.setDateOverride(QDate(2026, 12, 1));
         QCOMPARE(s.accountCount(), 2);
         QCOMPARE(s.activeAccount(), 1);
         QCOMPARE(s.accountName(), QStringLiteral("حساب خاص"));
         QCOMPARE(s.currentSurah(), 5);
         s.switchAccount(0);
+        QCOMPARE(s.dailyGoalUnit(), QStringLiteral("page"));
+        QCOMPARE(s.dailyGoal(), 1);
+        QCOMPARE(s.readToday(), 1);
+        s.setDailyGoalUnit("ayah");
         QCOMPARE(s.dailyGoal(), 15);
-        QCOMPARE(s.totalRead(), 2);
-        QCOMPARE(s.readToday(), 2);
+        QCOMPARE(s.totalRead(), 3);
+        QCOMPARE(s.readToday(), 3);
     }
 
     void corruptFileIsRecovered()

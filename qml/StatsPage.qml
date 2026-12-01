@@ -13,11 +13,14 @@ Flickable {
     readonly property var dayNames: ["اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة", "سبت", "أحد"]
     readonly property var hist: store.history
     readonly property int goal: store.dailyGoal
+    readonly property string goalUnit: store.dailyGoalUnit
+    readonly property real heatGoal: goalUnit === "page" ? goal * store.totalAyahs / 604
+                                        : goalUnit === "hizb" ? goal * store.totalAyahs / 60 : goal
     readonly property real khatma: store.totalAyahs > 0 ? store.totalRead / store.totalAyahs : 0
 
     function level(n) {
         if (n <= 0) return 0
-        var r = n / goal
+        var r = n / Math.max(1, heatGoal)
         return r < 0.5 ? 1 : r < 0.8 ? 2 : r < 1.2 ? 3 : 4
     }
 
@@ -110,12 +113,16 @@ Flickable {
                     Layout.fillWidth: true
                     Txt { text: "وِرْد اليوم"; px: 14; semi: true }
                     Item { Layout.fillWidth: true }
-                    Txt { text: store.readToday + " من " + page.goal; px: 13 }
+                    Txt {
+                        text: Format.dailyGoalText(page.goalUnit, store.readToday)
+                            + " من " + Format.dailyGoalText(page.goalUnit, page.goal)
+                        px: 13
+                    }
                 }
                 Meter { Layout.fillWidth: true; barHeight: 8; value: store.readToday / page.goal }
                 Txt {
                     text: store.readToday >= page.goal ? "أتممت وردك اليوم، بارك الله فيك"
-                                                        : "بقي لك " + Format.ayatText(page.goal - store.readToday)
+                        : "بقي لك " + Format.dailyGoalText(page.goalUnit, page.goal - store.readToday)
                     px: 12; role: "muted"
                 }
             }

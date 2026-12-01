@@ -1,4 +1,5 @@
 #include "quranmodel.h"
+#include "quranunits.h"
 
 #include <QDebug>
 #include <QFile>
@@ -105,6 +106,28 @@ QVector<int> QuranModel::ayahCounts() const
     for (int i = 0; i < m_surahs.size() && i < kSurahCount; ++i)
         counts[i] = m_surahs.at(i).ayahs.size();
     return counts;
+}
+
+QVector<int> QuranModel::pageStarts() const
+{
+    QVector<int> starts;
+    if (m_surahs.size() != kSurahCount || m_totalAyahs != 6236)
+        return starts;
+    starts.reserve(int(Wird::kPageStarts.size()));
+    for (int start : Wird::kPageStarts)
+        starts.append(start);
+    return starts;
+}
+
+QVector<int> QuranModel::hizbStarts() const
+{
+    QVector<int> starts;
+    if (m_surahs.size() != kSurahCount || m_totalAyahs != 6236)
+        return starts;
+    starts.reserve(int(Wird::kHizbStarts.size()));
+    for (int start : Wird::kHizbStarts)
+        starts.append(start);
+    return starts;
 }
 
 int QuranModel::ayahCount(int surah) const

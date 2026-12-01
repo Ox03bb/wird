@@ -1,4 +1,5 @@
 #include "progressstore.h"
+#include "quranunits.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -10,6 +11,8 @@
 #include <QJsonObject>
 #include <QSaveFile>
 #include <QVariantMap>
+
+#include <algorithm>
 
 namespace Wird {
 
@@ -41,7 +44,15 @@ StreakInfo computeStreaks(const QMap<QDate, int> &days, const QDate &today)
 using Wird::Account;
 
 ProgressStore::ProgressStore(const QVector<int> &ayahCounts, const QString &filePath, QObject *parent)
-    : QObject(parent), m_counts(ayahCounts), m_path(filePath)
+    : ProgressStore(ayahCounts, filePath, {}, {}, parent)
+{
+}
+
+ProgressStore::ProgressStore(const QVector<int> &ayahCounts, const QString &filePath,
+                             const QVector<int> &pageStarts, const QVector<int> &hizbStarts,
+                             QObject *parent)
+    : QObject(parent), m_counts(ayahCounts), m_pageStarts(pageStarts), m_hizbStarts(hizbStarts),
+      m_path(filePath)
 {
     for (int c : std::as_const(m_counts))
         m_totalAyahs += c;
@@ -96,6 +107,22 @@ int ProgressStore::ayahCount(int surah) const
     return (surah >= 1 && surah <= m_counts.size()) ? m_counts.at(surah - 1) : 0;
 }
 
+int ProgressStore::globalAyahIndex(int surah, int ayah) const
+{
+    int index = 0;
+    for (int i = 1; i < surah; ++i)
+        index += ayahCount(i);
+    return index + ayah;
+}
+
+bool ProgressStore::endsUnitAt(const QVector<int> &starts, int globalIndex) const
+{
+    if (starts.isEmpty())
+        return false;
+    return globalIndex == m_totalAyahs
+        || std::binary_search(starts.cbegin(), starts.cend(), globalIndex + 1);
+}
+
 void ProgressStore::changedAll()
 {
     emit accountsChanged();
@@ -148,7 +175,39 @@ int ProgressStore::completedSurahs() const
     return n;
 }
 
-int ProgressStore::readToday() const { return active().days.value(today(), 0); }
+int ProgressStore::dailyGoal() const
+{
+    const Account &a = active();
+    if (a.goalUnit == QLatin1String("page"))
+        return a.pageGoal;
+    if (a.goalUnit == QLatin1String("hizb"))
+        return a.hizbGoal;
+    return a.ayahGoal;
+}
+
+int ProgressStore::maxGoalForUnit(const QString &unit) const
+{
+    if (unit == QLatin1String("page"))
+        return m_pageStarts.isEmpty() ? kMaxPageGoal : int(m_pageStarts.size());
+    if (unit == QLatin1String("hizb"))
+        return m_hizbStarts.isEmpty() ? kMaxHizbGoal : int(m_hizbStarts.size());
+    return qMax(1, m_totalAyahs);
+}
+
+int ProgressStore::dailyGoalMax() const
+{
+    return maxGoalForUnit(active().goalUnit);
+}
+
+int ProgressStore::readToday() const
+{
+    const Account &a = active();
+    if (a.goalUnit == QLatin1String("page"))
+        return a.pages.value(today(), 0);
+    if (a.goalUnit == QLatin1String("hizb"))
+        return a.hizbs.value(today(), 0);
+    return a.days.value(today(), 0);
+}
 int ProgressStore::streak() const { return Wird::computeStreaks(active().days, today()).current; }
 int ProgressStore::bestStreak() const { return Wird::computeStreaks(active().days, today()).best; }
 
@@ -230,6 +289,13 @@ bool ProgressStore::nextAyah()
     if (ayah > done) {
         a.read[a.surah] = ayah;
         a.days[today()] += ayah - done;
+        for (int newAyah = done + 1; newAyah <= ayah; ++newAyah) {
+            const int index = globalAyahIndex(a.surah, newAyah);
+            if (endsUnitAt(m_pageStarts, index))
+                ++a.pages[today()];
+            if (endsUnitAt(m_hizbStarts, index))
+                ++a.hizbs[today()];
+        }
     }
 
     const bool finished = ayah == count;
@@ -249,17 +315,40 @@ bool ProgressStore::nextAyah()
         emit surahCompleted(finishedSurah);
     if (totalRead() >= m_totalAyahs && totalBefore < m_totalAyahs)
         emit khatmaCompleted();
-    if (before < a.goal && readToday() >= a.goal)
+    if (before < dailyGoal() && readToday() >= dailyGoal())
         emit goalReached();
     return finished;
 }
 
 void ProgressStore::setDailyGoal(int goal)
 {
-    goal = qBound(1, goal, kMaxGoal);
-    if (goal == active().goal)
+    goal = qBound(1, goal, dailyGoalMax());
+    Account &a = active();
+    int *current = &a.ayahGoal;
+    if (a.goalUnit == QLatin1String("page"))
+        current = &a.pageGoal;
+    else if (a.goalUnit == QLatin1String("hizb"))
+        current = &a.hizbGoal;
+    if (goal == *current)
         return;
-    active().goal = goal;
+    *current = goal;
+    save();
+    emit progressChanged();
+}
+
+void ProgressStore::setDailyGoalUnit(const QString &unit)
+{
+    if ((unit != QLatin1String("ayah") && unit != QLatin1String("page")
+         && unit != QLatin1String("hizb")) || unit == active().goalUnit)
+        return;
+    Account &a = active();
+    a.goalUnit = unit;
+    int *goal = &a.ayahGoal;
+    if (unit == QLatin1String("page"))
+        goal = &a.pageGoal;
+    else if (unit == QLatin1String("hizb"))
+        goal = &a.hizbGoal;
+    *goal = qBound(1, *goal, maxGoalForUnit(unit));
     save();
     emit progressChanged();
 }
@@ -314,6 +403,8 @@ void ProgressStore::resetProgress()
     Account &a = active();
     a.read.clear();
     a.days.clear();
+    a.pages.clear();
+    a.hizbs.clear();
     a.surah = 1;
     a.ayah = 1;
     save();
@@ -335,8 +426,18 @@ bool ProgressStore::save() const
         for (auto it = a.days.constBegin(); it != a.days.constEnd(); ++it)
             if (it.value() > 0)
                 days.insert(it.key().toString(Qt::ISODate), it.value());
-        accounts.append(QJsonObject{{"name", a.name}, {"goal", a.goal}, {"surah", a.surah},
-                                    {"ayah", a.ayah}, {"read", read}, {"days", days}});
+        QJsonObject pages, hizbs;
+        for (auto it = a.pages.constBegin(); it != a.pages.constEnd(); ++it)
+            if (it.value() > 0)
+                pages.insert(it.key().toString(Qt::ISODate), it.value());
+        for (auto it = a.hizbs.constBegin(); it != a.hizbs.constEnd(); ++it)
+            if (it.value() > 0)
+                hizbs.insert(it.key().toString(Qt::ISODate), it.value());
+        accounts.append(QJsonObject{{"name", a.name}, {"goal", a.ayahGoal},
+                                    {"pageGoal", a.pageGoal}, {"hizbGoal", a.hizbGoal},
+                                    {"goalUnit", a.goalUnit}, {"surah", a.surah},
+                                    {"ayah", a.ayah}, {"read", read}, {"days", days},
+                                    {"pages", pages}, {"hizbs", hizbs}});
     }
     const QJsonObject root{{"version", 1}, {"active", m_active}, {"accounts", accounts}};
 
@@ -382,7 +483,13 @@ bool ProgressStore::load()
         a.name = o.value("name").toString().simplified().left(30);
         if (a.name.isEmpty())
             a.name = defaultAccountName(int(accounts.size()) + 1);
-        a.goal = qBound(1, o.value("goal").toInt(10), kMaxGoal);
+        const QString goalUnit = o.value("goalUnit").toString(QStringLiteral("ayah"));
+        if (goalUnit == QLatin1String("ayah") || goalUnit == QLatin1String("page")
+            || goalUnit == QLatin1String("hizb"))
+            a.goalUnit = goalUnit;
+        a.ayahGoal = qBound(1, o.value("goal").toInt(10), maxGoalForUnit(QStringLiteral("ayah")));
+        a.pageGoal = qBound(1, o.value("pageGoal").toInt(2), maxGoalForUnit(QStringLiteral("page")));
+        a.hizbGoal = qBound(1, o.value("hizbGoal").toInt(1), maxGoalForUnit(QStringLiteral("hizb")));
 
         const QJsonObject read = o.value("read").toObject();
         for (auto it = read.constBegin(); it != read.constEnd(); ++it) {
@@ -397,6 +504,20 @@ bool ProgressStore::load()
             const int n = it.value().toInt();
             if (d.isValid() && n > 0 && n < 100000)
                 a.days.insert(d, n);
+        }
+        const QJsonObject pages = o.value("pages").toObject();
+        for (auto it = pages.constBegin(); it != pages.constEnd(); ++it) {
+            const QDate d = QDate::fromString(it.key(), Qt::ISODate);
+            const int n = it.value().toInt();
+            if (d.isValid() && n > 0 && n <= int(Wird::kPageStarts.size()))
+                a.pages.insert(d, n);
+        }
+        const QJsonObject hizbs = o.value("hizbs").toObject();
+        for (auto it = hizbs.constBegin(); it != hizbs.constEnd(); ++it) {
+            const QDate d = QDate::fromString(it.key(), Qt::ISODate);
+            const int n = it.value().toInt();
+            if (d.isValid() && n > 0 && n <= int(Wird::kHizbStarts.size()))
+                a.hizbs.insert(d, n);
         }
         a.surah = qBound(1, o.value("surah").toInt(1), qMax(1, int(m_counts.size())));
         a.ayah = qBound(1, o.value("ayah").toInt(1), qMax(1, ayahCount(a.surah)));
