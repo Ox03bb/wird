@@ -1,85 +1,63 @@
-// Developer tool (cmake -DWIRD_DEV_TOOLS=ON). With WIRD_SCREENSHOT_DIR set, the
-// app fills the store with demo data, renders a set of screens to PNG files
-// and quits. Use with QT_QPA_PLATFORM=offscreen for headless runs.
+#include <QCoreApplication>
 #include <QDir>
-#include <QGuiApplication>
-#include <QImage>
-#include <QQmlApplicationEngine>
-#include <QQuickWindow>
-#include <QTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QProcessEnvironment>
+#include <QTemporaryDir>
+#include <QThread>
 
-#include "appsettings.h"
-#include "progressstore.h"
-
-namespace {
-struct Shot { const char *name, *style, *mode, *view; int surah; };
-
-void fillDemo(ProgressStore &store)
+int main(int argc, char *argv[])
 {
-    store.setDailyGoal(10);
-    const QDate end = QDate::currentDate();
-    store.setDateOverride(end.addDays(-83));
-    store.openSurah(1);
-    for (int i = 83; i >= 0; --i) {
-        store.setDateOverride(end.addDays(-i));
-        int n = (i * 7) % 13;
-        if (i < 12) n = qMax(n, 4);          // 12-day streak
-        if (i == 0) n = 7;
-        if (i == 13) n = 0;
-        for (int k = 0; k < n; ++k)
-            store.nextAyah();
+    QCoreApplication app(argc, argv);
+    if (app.arguments().size() != 2) {
+        qCritical("Usage: wird-screenshot-tour <output-directory>");
+        return 2;
     }
-}
-}
 
-void installScreenshotTour(QQmlApplicationEngine &engine, AppSettings &settings, ProgressStore &store)
-{
-    const QString dir = qEnvironmentVariable("WIRD_SCREENSHOT_DIR");
-    if (dir.isEmpty())
-        return;
-    QDir().mkpath(dir);
-    fillDemo(store);
+    const QString outputPath = QFileInfo(app.arguments().at(1)).absoluteFilePath();
+    if (!QDir().mkpath(outputPath)) {
+        qCritical("Cannot create screenshot output directory");
+        return 2;
+    }
 
-    QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &engine,
-        [&, dir](QObject *obj, const QUrl &) {
-            auto *win = qobject_cast<QQuickWindow *>(obj);
-            if (!win) return;
-            static const Shot shots[] = {
-                {"brown-light-surahs", "brown", "light", "surahs", 0},
-                {"brown-light-ayah", "brown", "light", "ayah", 0},
-                {"brown-light-stats", "brown", "light", "stats", 0},
-                {"brown-light-settings", "brown", "light", "settings", 0},
-                {"brown-dark-surahs", "brown", "dark", "surahs", 0},
-                {"brown-dark-ayah", "brown", "dark", "ayah", 0},
-                {"brown-dark-stats", "brown", "dark", "stats", 0},
-                {"blue-light-ayah", "blue", "light", "ayah", 0},
-                {"blue-dark-stats", "blue", "dark", "stats", 0},
-                {"red-light-stats", "red", "light", "stats", 0},
-                {"honey-dark-settings", "honey", "dark", "settings", 0},
-                {"brown-light-ayah-long", "brown", "light", "ayah", 2},
-            };
-            auto *idx = new int(0);
-            auto *step = new std::function<void()>;
-            *step = [=, &settings, &store]() {
-                if (*idx > 0) {
-                    const Shot &prev = shots[*idx - 1];
-                    win->grabWindow().save(QDir(dir).filePath(QString::fromLatin1(prev.name) + ".png"));
-                }
-                if (*idx >= int(sizeof(shots) / sizeof(shots[0]))) {
-                    QGuiApplication::quit();
-                    return;
-                }
-                const Shot &s = shots[*idx];
-                settings.setStyle(QString::fromLatin1(s.style));
-                settings.setMode(QString::fromLatin1(s.mode));
-                if (s.surah) {                       // jump to a long verse: 2:282
-                    store.openSurah(s.surah);
-                    while (store.currentAyah() < 282) store.nextAyah();
-                }
-                win->setProperty("view", QString::fromLatin1(s.view));
-                ++*idx;
-                QTimer::singleShot(250, win, *step);
-            };
-            QTimer::singleShot(600, win, *step);
-        });
+    QTemporaryDir profile;
+    if (!profile.isValid()) {
+        qCritical("Cannot create isolated screenshot profile");
+        return 2;
+    }
+    const QString dataPath = QDir(profile.path()).filePath(QStringLiteral("data"));
+    if (!QDir().mkpath(dataPath)) {
+        qCritical("Cannot create isolated screenshot data directory");
+        return 2;
+    }
+
+    QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
+    environment.insert(QStringLiteral("WIRD_DATA_DIR"), dataPath);
+    environment.insert(QStringLiteral("WIRD_SCREENSHOT_DIR"), outputPath);
+    QProcess process;
+    process.setProcessEnvironment(environment);
+    process.setProcessChannelMode(QProcess::ForwardedChannels);
+    process.setProgram(QStringLiteral(WIRD_APP_PATH));
+    process.start();
+    if (!process.waitForStarted()) {
+        qCritical("Could not start Wird for screenshot capture");
+        return 1;
+    }
+    process.waitForFinished(-1);
+    const QString runtimePath = QDir(dataPath).filePath(QStringLiteral("runtime.json"));
+    for (int attempt = 0; attempt < 30 && QFile::exists(runtimePath); ++attempt)
+        QThread::msleep(100);
+    if (QFile::exists(runtimePath)) {
+        profile.setAutoRemove(false);
+        qWarning().noquote() << "Screenshot daemon did not stop; preserving isolated profile at"
+                             << profile.path();
+        return 1;
+    }
+    if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
+        qCritical("Wird screenshot capture failed");
+        return 1;
+    }
+    qInfo().noquote() << "Screenshots saved to" << outputPath;
+    return 0;
 }

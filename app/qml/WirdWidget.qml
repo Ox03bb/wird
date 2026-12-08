@@ -2,18 +2,21 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 
-ApplicationWindow {
-    id: window
-    width: 420
-    height: 760
-    minimumWidth: 340
-    minimumHeight: 560
-    visible: true
-    title: "وِرْد"
-    color: Theme.bg
-    font.family: Theme.ui
+Item {
+    id: widget
+    property var store
+    property var settings
+    property var quran
+    property var reminder
+    property var backendClient
+    property bool connected: false
+    property bool loading: true
+    property string error: ""
+    property string resourcePrefix: "qrc:/qt/qml/WirdUI"
+    signal alertRequested(int msec)
 
-    // surahs | ayah | stats | settings
+    onErrorChanged: if (!loading && connected && error !== "") toast.show(error)
+
     property string view: "surahs"
     property string backView: "surahs"
 
@@ -22,6 +25,51 @@ ApplicationWindow {
         if (view === "settings") { view = backView; return }
         backView = view
         view = "settings"
+    }
+
+    FontLoader { source: widget.resourcePrefix + "/fonts/Amiri-Regular.ttf" }
+    FontLoader { source: widget.resourcePrefix + "/fonts/Amiri-Bold.ttf" }
+    FontLoader { source: widget.resourcePrefix + "/fonts/AmiriQuran-Regular.ttf" }
+    FontLoader { source: widget.resourcePrefix + "/fonts/IBMPlexSansArabic-Regular.ttf" }
+    FontLoader { source: widget.resourcePrefix + "/fonts/IBMPlexSansArabic-SemiBold.ttf" }
+    FontLoader { source: widget.resourcePrefix + "/fonts/ReemKufi-Bold.ttf" }
+
+    Rectangle {
+        anchors.fill: parent
+        z: 100
+        visible: widget.loading
+        color: Theme.bg
+        Txt {
+            anchors.centerIn: parent
+            text: "جارٍ الاتصال بالخدمة…"
+            role: "muted"
+        }
+    }
+
+    Rectangle {
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        z: 101
+        height: 44
+        visible: !widget.loading && !widget.connected
+        color: Theme.danger
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 12
+            anchors.rightMargin: 12
+            Txt {
+                Layout.fillWidth: true
+                text: widget.error === "" ? "الخدمة غير متصلة" : widget.error
+                color: "white"
+                px: 12
+                elide: Text.ElideRight
+            }
+            ActionButton {
+                text: "إعادة الاتصال"
+                onClicked: widget.backendClient.retryConnection()
+            }
+        }
     }
 
     Binding { target: Theme; property: "style"; value: settings.style }
@@ -40,15 +88,15 @@ ApplicationWindow {
         function onDue() {
             toast.show("حان وقت وِردك، بقي لك "
                        + Format.dailyGoalText(store.dailyGoalUnit, store.dailyGoal - store.readToday))
-            window.alert(0)
+            widget.alertRequested(0)
         }
     }
 
-    Shortcut { sequences: ["Left"]; enabled: window.view === "ayah"; onActivated: ayahPage.next() }
-    Shortcut { sequences: ["Right"]; enabled: window.view === "ayah" && store.currentAyah > 1; onActivated: ayahPage.previous() }
-    Shortcut { sequences: ["Escape"]; enabled: window.view === "settings" || window.view === "ayah"
-               onActivated: window.view === "settings" ? window.openSettings() : window.show("surahs") }
-    Shortcut { sequences: ["Ctrl+,"]; onActivated: window.openSettings() }
+    Shortcut { sequences: ["Left"]; enabled: widget.view === "ayah"; onActivated: ayahPage.next() }
+    Shortcut { sequences: ["Right"]; enabled: widget.view === "ayah" && store.currentAyah > 1; onActivated: ayahPage.previous() }
+    Shortcut { sequences: ["Escape"]; enabled: widget.view === "settings" || widget.view === "ayah"
+               onActivated: widget.view === "settings" ? widget.openSettings() : widget.show("surahs") }
+    Shortcut { sequences: ["Ctrl+,"]; onActivated: widget.openSettings() }
 
     Item {
         id: root
@@ -84,7 +132,7 @@ ApplicationWindow {
                         implicitHeight: 44
                         implicitWidth: pillRow.implicitWidth + 28
                         focusPolicy: Qt.StrongFocus
-                        onClicked: window.show("stats")
+                        onClicked: widget.show("stats")
                         Accessible.name: "سلسلة القراءة " + Format.daysText(store.streak) + "، افتح الإحصائيات"
                         background: Rectangle {
                             radius: 22
@@ -101,9 +149,9 @@ ApplicationWindow {
                     }
                     IconButton {
                         iconName: "gear"; round: true
-                        filled: window.view === "settings"
+                        filled: widget.view === "settings"
                         Accessible.name: "الإعدادات"
-                        onClicked: window.openSettings()
+                        onClicked: widget.openSettings()
                     }
                 }
 
@@ -111,7 +159,7 @@ ApplicationWindow {
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 16; Layout.rightMargin: 16
-                    visible: window.view !== "settings"
+                    visible: widget.view !== "settings"
                     implicitHeight: 52
                     radius: 16
                     color: Theme.surface
@@ -124,12 +172,12 @@ ApplicationWindow {
                             delegate: AbstractButton {
                                 id: tab
                                 required property var modelData
-                                readonly property bool on: window.view === modelData[0]
+                                readonly property bool on: widget.view === modelData[0]
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 Layout.preferredWidth: 1
                                 focusPolicy: Qt.StrongFocus
-                                onClicked: window.show(modelData[0])
+                                onClicked: widget.show(modelData[0])
                                 Accessible.name: modelData[1]
                                 Accessible.checkable: true
                                 Accessible.checked: on
@@ -153,16 +201,27 @@ ApplicationWindow {
                 StackLayout {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    currentIndex: ({ surahs: 0, ayah: 1, stats: 2, settings: 3 })[window.view]
+                    currentIndex: ({ surahs: 0, ayah: 1, stats: 2, settings: 3 })[widget.view]
 
-                    SurahsPage { onOpened: window.show("ayah") }
+                    SurahsPage {
+                        store: widget.store
+                        quran: widget.quran
+                        settings: widget.settings
+                        onOpened: widget.show("ayah")
+                    }
                     AyahPage {
                         id: ayahPage
-                        onBack: window.show("surahs")
-                        onFinished: window.show("surahs")
+                        store: widget.store
+                        quran: widget.quran
+                        onBack: widget.show("surahs")
+                        onFinished: widget.show("surahs")
                     }
-                    StatsPage {}
-                    SettingsPage { onBack: window.openSettings() }
+                    StatsPage { store: widget.store }
+                    SettingsPage {
+                        store: widget.store
+                        settings: widget.settings
+                        onBack: widget.openSettings()
+                    }
                 }
             }
 
@@ -173,7 +232,7 @@ ApplicationWindow {
                 anchors.right: parent.right
                 anchors.margins: 16
                 anchors.topMargin: 72
-                onActivated: if (window.view !== "ayah") window.show("ayah")
+                onActivated: if (widget.view !== "ayah") widget.show("ayah")
             }
         }
     }

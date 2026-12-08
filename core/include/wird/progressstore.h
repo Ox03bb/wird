@@ -117,7 +117,9 @@ public:
     void setDateOverride(const QDate &date);
     QDate today() const;
     bool load();
-    bool save() const;
+    bool save();
+    bool lastSaveSucceeded() const { return m_lastSaveSucceeded; }
+    void resetSaveStatus() { m_lastSaveSucceeded = true; }
 
 signals:
     void accountsChanged();
@@ -148,4 +150,7 @@ private:
     int m_active = 0;
     QDate m_dateOverride;
     QTimer m_midnight;
+    bool m_lastSaveSucceeded = true;
+    QVector<Wird::Account> m_committedAccounts;
+    int m_committedActive = 0;
 };

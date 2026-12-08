@@ -1,5 +1,5 @@
-#include "progressstore.h"
-#include "quranunits.h"
+#include "wird/progressstore.h"
+#include "wird/quranunits.h"
 
 #include <QDateTime>
 #include <QDebug>
@@ -60,6 +60,8 @@ ProgressStore::ProgressStore(const QVector<int> &ayahCounts, const QString &file
     if (!m_path.isEmpty())
         load();
     ensureAccount();
+    m_committedAccounts = m_accounts;
+    m_committedActive = m_active;
 
     m_midnight.setSingleShot(true);
     connect(&m_midnight, &QTimer::timeout, this, [this] {
@@ -413,10 +415,12 @@ void ProgressStore::resetProgress()
 
 // ---- persistence -----------------------------------------------------------
 
-bool ProgressStore::save() const
+bool ProgressStore::save()
 {
-    if (m_path.isEmpty())
+    if (m_path.isEmpty()) {
+        m_lastSaveSucceeded = true;
         return true;
+    }
 
     QJsonArray accounts;
     for (const Account &a : m_accounts) {
@@ -444,14 +448,29 @@ bool ProgressStore::save() const
     QDir().mkpath(QFileInfo(m_path).absolutePath());
     QSaveFile f(m_path);
     if (!f.open(QIODevice::WriteOnly)) {
+        m_lastSaveSucceeded = false;
+        m_accounts = m_committedAccounts;
+        m_active = m_committedActive;
         qWarning() << "Wird: cannot write progress:" << f.errorString();
         return false;
     }
-    f.write(QJsonDocument(root).toJson(QJsonDocument::Compact));
+    if (f.write(QJsonDocument(root).toJson(QJsonDocument::Compact)) < 0) {
+        m_lastSaveSucceeded = false;
+        m_accounts = m_committedAccounts;
+        m_active = m_committedActive;
+        qWarning() << "Wird: cannot write progress:" << f.errorString();
+        return false;
+    }
     if (!f.commit()) {
+        m_lastSaveSucceeded = false;
+        m_accounts = m_committedAccounts;
+        m_active = m_committedActive;
         qWarning() << "Wird: cannot save progress:" << f.errorString();
         return false;
     }
+    m_lastSaveSucceeded = true;
+    m_committedAccounts = m_accounts;
+    m_committedActive = m_active;
     return true;
 }
 
@@ -528,5 +547,8 @@ bool ProgressStore::load()
 
     m_accounts = accounts;
     m_active = qBound(0, root.value("active").toInt(0), int(m_accounts.size()) - 1);
+    m_committedAccounts = m_accounts;
+    m_committedActive = m_active;
+    m_lastSaveSucceeded = true;
     return true;
 }
