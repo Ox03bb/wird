@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Id": "org.wird.daily",
+        "Name": "وِرْد",
+        "Description": "وردك اليومي من القرآن الكريم",
+        "Icon": "applications-education",
+        "Category": "Utilities",
+        "Version": "0.2.0",
+        "License": "LicenseRef-Wird"
+    },
+    "KPackageStructure": "Plasma/Applet"
+}

@@ -30,6 +30,10 @@ ctest --test-dir build --output-on-failure
 
 لخطوات البناء والتثبيت والإزالة وخيارات مجلد الإعدادات، راجع [دليل تكامل Quickshell](./integrations/quickshell/README.md).
 
+### تكامل KDE Plasma 6
+
+لبناء أداة Plasma وتثبيتها، راجع [دليل تكامل KDE Plasma](./integrations/plasma/README.md).
+
 ## صور التطبيق:
 
 بعدة مضاهر و ألوان مختلفة، مع إمكانية التبديل بين الوضع الفاتح والليلي والتلقائي

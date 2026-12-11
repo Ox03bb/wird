@@ -75,6 +75,9 @@ QString WirdClient::daemonPath() const
 #ifdef WIRD_DAEMON_DEV_PATH
     candidates.append(QStringLiteral(WIRD_DAEMON_DEV_PATH));
 #endif
+#ifdef WIRD_DAEMON_INSTALL_PATH
+    candidates.append(QStringLiteral(WIRD_DAEMON_INSTALL_PATH));
+#endif
 #ifdef Q_OS_WIN
     const QString executable = QStringLiteral("wird-daemon.exe");
 #else

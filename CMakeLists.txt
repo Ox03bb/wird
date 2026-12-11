@@ -10,6 +10,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(BUILD_DAEMON "Build the Wird background daemon" ON)
 option(BUILD_CLIENT "Build the shared WirdClient QML module" ON)
 option(BUILD_APP "Build the standalone Wird desktop app" ON)
+option(BUILD_PLASMA_WIDGET "Install the KDE Plasma 6 applet" OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     set(WIRD_WIDGET_DEFAULT ON)
 else()
@@ -22,8 +23,14 @@ option(WIRD_DEV_TOOLS "Build isolated developer tools such as the screenshot tou
 if(BUILD_WIDGET AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
     message(FATAL_ERROR "BUILD_WIDGET is supported only on Linux")
 endif()
-if((BUILD_APP OR BUILD_WIDGET) AND NOT BUILD_CLIENT)
-    message(FATAL_ERROR "BUILD_APP and BUILD_WIDGET require BUILD_CLIENT")
+if(BUILD_PLASMA_WIDGET AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "BUILD_PLASMA_WIDGET is supported only on Linux")
+endif()
+if(BUILD_PLASMA_WIDGET AND NOT BUILD_DAEMON)
+    message(FATAL_ERROR "BUILD_PLASMA_WIDGET requires BUILD_DAEMON")
+endif()
+if((BUILD_APP OR BUILD_WIDGET OR BUILD_PLASMA_WIDGET) AND NOT BUILD_CLIENT)
+    message(FATAL_ERROR "BUILD_APP, BUILD_WIDGET, and BUILD_PLASMA_WIDGET require BUILD_CLIENT")
 endif()
 if(WIRD_DEV_TOOLS AND (NOT BUILD_APP OR NOT BUILD_DAEMON OR NOT BUILD_CLIENT))
     message(FATAL_ERROR "WIRD_DEV_TOOLS requires BUILD_APP, BUILD_DAEMON, and BUILD_CLIENT")
@@ -33,7 +40,7 @@ find_package(Qt6 6.5 REQUIRED COMPONENTS Core)
 if(BUILD_DAEMON OR BUILD_CLIENT)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Network)
 endif()
-if(BUILD_APP OR BUILD_CLIENT OR BUILD_WIDGET)
+if(BUILD_APP OR BUILD_CLIENT OR BUILD_WIDGET OR BUILD_PLASMA_WIDGET)
     find_package(Qt6 6.5 REQUIRED COMPONENTS Gui Qml Quick QuickControls2)
 endif()
 qt_standard_project_setup(REQUIRES 6.5)
@@ -71,6 +78,7 @@ if(BUILD_CLIENT)
     if(BUILD_DAEMON)
         target_compile_definitions(wird_client PRIVATE
             WIRD_DAEMON_DEV_PATH="$<TARGET_FILE:wird-daemon>"
+            WIRD_DAEMON_INSTALL_PATH="${CMAKE_INSTALL_FULL_LIBEXECDIR}/wird/wird-daemon"
         )
     endif()
     install(TARGETS wird_client
@@ -140,7 +148,7 @@ if(WIRD_DEV_TOOLS)
    add_dependencies(wird-screenshot-tour wird)
 endif()
 
-if(BUILD_WIDGET)
+if(BUILD_WIDGET OR BUILD_PLASMA_WIDGET)
    qt_add_qml_module(wird_ui SHARED
        URI WirdUI
        VERSION 1.0
@@ -170,7 +178,19 @@ if(BUILD_WIDGET)
        DESTINATION ${WIRD_QML_INSTALL_DIR}/WirdUI
        FILES_MATCHING PATTERN "*.qml" PATTERN "qmldir" PATTERN "*.xml" PATTERN "*.ttf"
    )
-   install(FILES widget/shell.qml DESTINATION share/wird/widget)
+   if(BUILD_WIDGET)
+      install(FILES widget/shell.qml DESTINATION share/wird/widget)
+   endif()
+endif()
+
+if(BUILD_PLASMA_WIDGET)
+   set(WIRD_PLASMA_INSTALL_DIR "${CMAKE_INSTALL_DATADIR}/plasma/plasmoids/org.wird.daily")
+   install(FILES integrations/plasma/metadata.json
+       DESTINATION ${WIRD_PLASMA_INSTALL_DIR}
+   )
+   install(DIRECTORY integrations/plasma/contents
+       DESTINATION ${WIRD_PLASMA_INSTALL_DIR}
+   )
 endif()
 
 if(BUILD_DAEMON)
