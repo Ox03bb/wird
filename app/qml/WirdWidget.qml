@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Item {
     id: widget
+    clip: true
     property var store
     property var settings
     property var quran
@@ -13,6 +14,7 @@ Item {
     property bool loading: true
     property string error: ""
     property string resourcePrefix: "qrc:/qt/qml/WirdUI"
+    property real backgroundRadius: 30
     signal alertRequested(int msec)
 
     onErrorChanged: if (!loading && connected && error !== "") toast.show(error)
@@ -35,9 +37,17 @@ Item {
     FontLoader { source: widget.resourcePrefix + "/fonts/ReemKufi-Bold.ttf" }
 
     Rectangle {
+        clip: true
+        anchors.fill: parent
+        radius: widget.backgroundRadius
+        color: Theme.bg
+    }
+
+    Rectangle {
         anchors.fill: parent
         z: 100
         visible: widget.loading
+        radius: widget.backgroundRadius
         color: Theme.bg
         Txt {
             anchors.centerIn: parent
@@ -53,6 +63,7 @@ Item {
         z: 101
         height: 44
         visible: !widget.loading && !widget.connected
+        radius: widget.backgroundRadius
         color: Theme.danger
         RowLayout {
             anchors.fill: parent
@@ -107,9 +118,10 @@ Item {
         // Keep a comfortable reading width on large windows.
         Item {
             id: frame
-            width: Math.min(parent.width, 560)
-            height: parent.height
-            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width - 24, 560)
+            height: parent.height - 24
+            anchors.centerIn: parent
+            clip: true
 
             ColumnLayout {
                 anchors.fill: parent

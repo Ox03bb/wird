@@ -2,7 +2,7 @@
 ![QML](https://img.shields.io/badge/-QML-41CD52?style=flat&logo=qt&logoColor=white)
 ![C++](https://img.shields.io/badge/-C++-00599C?style=flat&logo=cplusplus&logoColor=white)
 
-# وِرْد - نافذة القرآن
+# وِرْد - نافذتك للقرآن
 
 وِرْد هو نافدة سطح مكتب (Widget) يُبقي القرآن الكريم قريباً منك دائماً، ويذكّرك بالمحافظة على وردك اليومي، ولو بقراءة آية واحدة، مع مساعدتك على تنظيم قراءتك ومتابعة تقدّمك في الختمة، من خلال واجهة عربية بسيطة ومريحة للقراءة.
 
