@@ -62,6 +62,7 @@ daemon_path="$install_prefix/libexec/wird/wird-daemon"
 qml_import_path="$install_prefix/lib/qt6/qml"
 install_marker="$install_prefix/.wird-end4pc-install"
 patch_file="$script_dir/patches/end4-pC.patch"
+resize_patch_file="$script_dir/patches/end4-pC-resize.patch"
 shell_file="$config_dir/shell.qml"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
@@ -85,6 +86,10 @@ if [[ ! -f "$patch_file" ]]; then
     printf 'Error: integration patch not found: %s\n' "$patch_file" >&2
     exit 1
 fi
+if [[ ! -f "$resize_patch_file" ]]; then
+    printf 'Error: resize integration patch not found: %s\n' "$resize_patch_file" >&2
+    exit 1
+fi
 
 if grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file"; then
     widget_file="$config_dir/modules/ii/background/widgets/WirdDailyWidget.qml"
@@ -100,8 +105,32 @@ if grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file"; then
             printf 'Error: unexpected install marker: %s\n' "$install_marker" >&2
             exit 1
         fi
+        if grep -Fq 'ResizeHandler {' "$widget_file" \
+            && grep -Fq 'property real width: 420' "$config_dir/modules/common/Config.qml" \
+            && grep -Fq 'property real height: 680' "$config_dir/modules/common/Config.qml"; then
+            printf 'Wird is already integrated and resizable in %s\n' "$config_dir"
+            exit 0
+        fi
+
+        for relative_path in \
+            modules/common/Config.qml \
+            modules/ii/background/widgets/WirdDailyWidget.qml; do
+            if [[ -e "$config_dir/$relative_path.wird-resize-backup" \
+                || -L "$config_dir/$relative_path.wird-resize-backup" ]]; then
+                printf 'Error: resize backup already exists: %s\n' \
+                    "$config_dir/$relative_path.wird-resize-backup" >&2
+                exit 1
+            fi
+        done
+        if ! patch --dry-run --silent -p1 -d "$config_dir" < "$resize_patch_file"; then
+            printf 'Error: cannot safely add resizing to the existing Wird integration in %s.\n' "$config_dir" >&2
+            printf 'No files were changed.\n' >&2
+            exit 1
+        fi
+        patch --batch --forward --backup --suffix=.wird-resize-backup \
+            -p1 -d "$config_dir" < "$resize_patch_file"
         printf 'wird-end4pC-runtime-v1\n' > "$install_marker"
-        printf 'Wird is already integrated in %s\n' "$config_dir"
+        printf 'Wird resizing enabled. Restart Quickshell to load the updated widget.\n'
         exit 0
     fi
     printf 'Error: found a partial Wird integration in %s; refusing to overwrite files.\n' "$config_dir" >&2
@@ -178,5 +207,7 @@ if [[ ! -x "$daemon_path" ]]; then
 fi
 
 patch --batch --forward --backup --suffix=.wird-backup -p1 -d "$config_dir" < "$configured_patch"
+patch --batch --forward --backup --suffix=.wird-resize-backup \
+    -p1 -d "$config_dir" < "$resize_patch_file"
 printf 'wird-end4pC-runtime-v1\n' > "$install_marker"
 printf 'Wird integration installed. Restart Quickshell to load the widget.\n'

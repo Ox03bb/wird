@@ -13,6 +13,7 @@ Item {
     property bool loading: true
     property string error: ""
     property string resourcePrefix: "qrc:/qt/qml/WirdUI"
+    property real backgroundRadius: 30
     signal alertRequested(int msec)
 
     onErrorChanged: if (!loading && connected && error !== "") toast.show(error)
@@ -36,8 +37,15 @@ Item {
 
     Rectangle {
         anchors.fill: parent
+        radius: widget.backgroundRadius
+        color: Theme.bg
+    }
+
+    Rectangle {
+        anchors.fill: parent
         z: 100
         visible: widget.loading
+        radius: widget.backgroundRadius
         color: Theme.bg
         Txt {
             anchors.centerIn: parent
@@ -53,6 +61,7 @@ Item {
         z: 101
         height: 44
         visible: !widget.loading && !widget.connected
+        radius: widget.backgroundRadius
         color: Theme.danger
         RowLayout {
             anchors.fill: parent

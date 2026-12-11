@@ -1,0 +1,52 @@
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -326,1 +326,3 @@
+                         property real z: 0
++                        property real width: 420
++                        property real height: 680
+                     }
+diff --git a/modules/ii/background/widgets/WirdDailyWidget.qml b/modules/ii/background/widgets/WirdDailyWidget.qml
+--- a/modules/ii/background/widgets/WirdDailyWidget.qml
++++ b/modules/ii/background/widgets/WirdDailyWidget.qml
+@@ -1,5 +1,7 @@
+ import QtQuick
++import qs.modules.common
++import qs.modules.common.widgets
+ import qs.modules.ii.background.widgets
+ import WirdClient as WirdClientModule
+ import WirdUI as WirdUIModule
+ 
+@@ -9,5 +11,8 @@
+     configEntryName: "wird"
+     visibleWhenLocked: false
+-    implicitWidth: 420
+-    implicitHeight: 680
++    hoverEnabled: true
++    property real widgetWidth: root.configEntry.width ?? 420
++    property real widgetHeight: root.configEntry.height ?? 680
++    implicitWidth: widgetWidth
++    implicitHeight: widgetHeight
+ 
+@@ -30,5 +35,21 @@
+         error: client.error
+ 
+         resourcePrefix: "qrc:/qt/qml/WirdUI"
+     }
++
++    ResizeHandler {
++        anchorItem: root
++        hoverActive: root.containsMouse
++        locked: Config.options.background.widgetsLocked
++        currentWidth: root.widgetWidth
++        resizeMode: "diagonal"
++        onResizedXY: (dx, dy, startWidth) => {
++            root.widgetWidth = Math.max(340, startWidth + dx)
++            root.widgetHeight = Math.max(560, root.configEntry.height + dy)
++        }
++        onResizeFinished: {
++            root.configEntry.width = root.widgetWidth
++            root.configEntry.height = root.widgetHeight
++        }
++    }
+ }
