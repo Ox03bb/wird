@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Item {
     id: widget
+    clip: true
     property var store
     property var settings
     property var quran
@@ -36,6 +37,7 @@ Item {
     FontLoader { source: widget.resourcePrefix + "/fonts/ReemKufi-Bold.ttf" }
 
     Rectangle {
+        clip: true
         anchors.fill: parent
         radius: widget.backgroundRadius
         color: Theme.bg
@@ -116,9 +118,10 @@ Item {
         // Keep a comfortable reading width on large windows.
         Item {
             id: frame
-            width: Math.min(parent.width, 560)
-            height: parent.height
-            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.min(parent.width - 24, 560)
+            height: parent.height - 24
+            anchors.centerIn: parent
+            clip: true
 
             ColumnLayout {
                 anchors.fill: parent

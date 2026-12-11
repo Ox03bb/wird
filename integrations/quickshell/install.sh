@@ -55,7 +55,13 @@ fi
 config_dir="${END4_CONFIG_DIR:-${HOME}/.config/quickshell/${quickshell_config_name}}"
 config_parent="$(dirname -- "$config_dir")"
 config_folder="$(basename -- "$config_dir")"
-backup_dir="$config_parent/${config_folder}-wird-backup"
+backup_base="$config_parent/${config_folder}-wird-backup"
+backup_dir="$backup_base"
+backup_attempt=1
+while [[ -e "$backup_dir" || -L "$backup_dir" ]]; do
+    backup_dir="${backup_base}-${backup_attempt}"
+    backup_attempt=$((backup_attempt + 1))
+done
 install_prefix="$config_dir/modules/ii/background/wird-runtime"
 build_dir="${BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/wird/${quickshell_config_name}-build}"
 daemon_path="$install_prefix/libexec/wird/wird-daemon"
@@ -134,12 +140,6 @@ if grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file"; then
         exit 0
     fi
     printf 'Error: found a partial Wird integration in %s; refusing to overwrite files.\n' "$config_dir" >&2
-    exit 1
-fi
-
-if [[ -e "$backup_dir" || -L "$backup_dir" ]]; then
-    printf 'Error: config backup already exists: %s\n' "$backup_dir" >&2
-    printf 'Move or rename it before installing; it will not be overwritten.\n' >&2
     exit 1
 fi
 

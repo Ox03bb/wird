@@ -42,7 +42,7 @@ diff --git a/modules/ii/background/widgets/WirdDailyWidget.qml b/modules/ii/back
 +        resizeMode: "diagonal"
 +        onResizedXY: (dx, dy, startWidth) => {
 +            root.widgetWidth = Math.max(340, startWidth + dx)
-+            root.widgetHeight = Math.max(560, root.configEntry.height + dy)
++            root.widgetHeight = Math.max(480, root.configEntry.height + dy)
 +        }
 +        onResizeFinished: {
 +            root.configEntry.width = root.widgetWidth
