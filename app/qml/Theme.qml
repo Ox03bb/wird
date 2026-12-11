@@ -31,7 +31,7 @@ QtObject {
 
     readonly property var styles: ({
         brown: {
-            label: "رَقّ بني",
+            label: "السمة 01",
             light: { bg: "#F2EBDD", surface: "#FCF9F1", line: "#D8CCB5", track: "#E9DFC9",
                      text: "#342B20", muted: "#776A56", accent: "#72502B", onAccent: "#FFF9EF",
                      orn: "#9A6540", danger: "#9E3D32",
@@ -41,7 +41,7 @@ QtObject {
                     orn: "#D29A72", danger: "#F09288",
                     h: ["#383128", "#574632", "#806744", "#AD8754", "#D0A66B"] } },
         red: {
-            label: "رَقّ أحمر",
+            label: "السمة 02",
             light: { bg: "#F5ECEB", surface: "#FFFAF8", line: "#DEC9C8", track: "#EEDCDA",
                      text: "#382629", muted: "#795E61", accent: "#914957", onAccent: "#FFF8F5",
                      orn: "#A65B4D", danger: "#A33438",
@@ -51,11 +51,11 @@ QtObject {
                     orn: "#E2A58A", danger: "#FF9B91",
                     h: ["#402D35", "#62404A", "#89535B", "#B36C70", "#D88B91"] } },
         honey: {
-            label: "رَقّ عسلي",
+            label: "السمة 03",
             light: merge(paper, { accent: "#825507", orn: "#8E2A18", h: ["#E4D2A4", "#B8923F", "#9E7724", "#835C10", "#664404"] }),
             dark: merge(leather, { accent: "#EBC456", orn: "#E28A6C", h: ["#3A2B19", "#6C571C", "#8F7424", "#BA9630", "#EDC75A"] }) },
         blue: {
-            label: "أزرق مذهّب",
+            label: "السمة 04",
             light: { bg: "#F4F6FB", surface: "#FFFFFF", line: "#D5DBEB", track: "#E3E7F3", text: "#14203F", muted: "#4F5A78",
                      accent: "#855F10", onAccent: "#FFFFFF", orn: "#855F10", danger: "#9B1C1C",
                      h: ["#E6EAF4", "#E6D3A4", "#C9A95F", "#A07D2B", "#6B4C0C"] },
