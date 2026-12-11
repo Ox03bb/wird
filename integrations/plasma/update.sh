@@ -33,6 +33,14 @@ fi
 wird_plasma_require_environment
 wird_plasma_require_install_marker
 wird_plasma_check_environment_file
+if wird_plasma_package_is_installed; then
+    wird_plasma_verify_installed_applet
+else
+    package_status=$?
+    if (( package_status != 1 )); then
+        exit "$package_status"
+    fi
+fi
 
 trap 'wird_plasma_cleanup_package' EXIT
 wird_plasma_prepare_package

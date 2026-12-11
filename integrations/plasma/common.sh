@@ -8,11 +8,13 @@ wird_plasma_init() {
     install_prefix="${WIRD_PLASMA_PREFIX:-$HOME/.local/opt/wird-plasma}"
     build_dir="${BUILD_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/wird/plasma-build}"
     config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
+    data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
 
     install_prefix="$(realpath -m -- "$install_prefix")"
     qml_import_path="$install_prefix/lib/qt6/qml"
     daemon_path="$install_prefix/libexec/wird/wird-daemon"
     install_marker="$install_prefix/.wird-plasma-install"
+    package_dir_user="$(realpath -m -- "$data_home/plasma/plasmoids/$applet_id")"
 }
 
 wird_plasma_require_environment() {
@@ -33,10 +35,16 @@ wird_plasma_require_environment() {
         printf 'Error: XDG_CONFIG_HOME must be an absolute path.\n' >&2
         return 1
     fi
+    if [[ "$data_home" != /* ]]; then
+        printf 'Error: XDG_DATA_HOME must be an absolute path.\n' >&2
+        return 1
+    fi
     config_home="$(realpath -m -- "$config_home")"
+    data_home="$(realpath -m -- "$data_home")"
     env_dir="$config_home/plasma-workspace/env"
     env_file="$env_dir/wird-plasma.sh"
-    for command in cmake kpackagetool6 realpath cmp grep mktemp; do
+    package_dir_user="$data_home/plasma/plasmoids/$applet_id"
+    for command in cmake kpackagetool6 realpath cmp grep mktemp sed; do
         if ! command -v "$command" >/dev/null 2>&1; then
             printf 'Error: required command not found: %s\n' "$command" >&2
             return 1
@@ -110,6 +118,26 @@ wird_plasma_package_is_installed() {
     return 1
 }
 
+wird_plasma_verify_installed_applet() {
+    local package_info package_path
+    if ! package_info="$(kpackagetool6 --type Plasma/Applet --show "$applet_id")"; then
+        printf 'Error: could not inspect the installed Plasma applet.\n' >&2
+        return 2
+    fi
+    package_path="$(sed -n 's/^  Path *: //p' <<< "$package_info")"
+    if [[ -z "$package_path" ]] \
+        || [[ "$(realpath -m -- "$package_path")" != "$package_dir_user" ]] \
+        || [[ ! -f "$package_dir_user/metadata.json" ]] \
+        || [[ ! -f "$package_dir_user/contents/ui/main.qml" ]] \
+        || ! grep -Fq "\"Id\": \"$applet_id\"" "$package_dir_user/metadata.json" \
+        || ! grep -Fq 'import WirdClient' "$package_dir_user/contents/ui/main.qml" \
+        || ! grep -Fq 'import WirdUI' "$package_dir_user/contents/ui/main.qml"; then
+        printf 'Error: registered applet %s is not a verified user-installed Wird widget; refusing to replace or remove it.\n' \
+            "$applet_id" >&2
+        return 1
+    fi
+}
+
 wird_plasma_build_and_install_runtime() {
     cmake -S "$project_root" -B "$build_dir" \
         -DCMAKE_INSTALL_PREFIX="$install_prefix" \
@@ -135,6 +163,7 @@ wird_plasma_check_runtime() {
 }
 
 wird_plasma_write_install_marker() {
+    mkdir -p -- "$install_prefix"
     printf 'wird-plasma-install-v1\n' > "$install_marker"
 }
 

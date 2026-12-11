@@ -8,5 +8,6 @@
         "Version": "0.2.0",
         "License": "LicenseRef-Wird"
     },
+    "X-Plasma-API-Minimum-Version": "6.0",
     "KPackageStructure": "Plasma/Applet"
 }
