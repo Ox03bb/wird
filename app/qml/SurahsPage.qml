@@ -5,6 +5,14 @@ import QtQuick.Layouts
 Item {
     id: page
     signal opened()
+    property var store
+    property var quran
+    property var settings
+
+    Connections {
+        target: store
+        function onOpenSurahFinished(ok) { if (ok) page.opened() }
+    }
 
     property string query: ""
     readonly property string viewMode: settings.surahsView   // "list" | "grid", persisted
@@ -36,8 +44,11 @@ Item {
             leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8
             focusPolicy: Qt.StrongFocus
             readonly property int surah: store.currentSurah
-            onClicked: { store.openSurah(surah); page.opened() }
-            Accessible.name: "تابع القراءة، سورة " + quran.surahName(surah)
+            onClicked: store.openSurah(surah)
+            Accessible.name: {
+                quran.metadataRevision
+                return "تابع القراءة، سورة " + quran.surahName(surah)
+            }
 
             background: Rectangle {
                 radius: 16
@@ -53,7 +64,11 @@ Item {
                     spacing: 0
                     Txt { text: "تابع القراءة"; px: 12; role: "muted" }
                     Txt {
-                        text: "سورة " + quran.surahName(resume.surah) + " · الآية " + store.firstUnreadAyah(resume.surah)
+                        text: {
+                            quran.metadataRevision
+                            return "سورة " + quran.surahName(resume.surah)
+                                   + " · الآية " + store.firstUnreadAyah(resume.surah)
+                        }
                         font.family: Theme.serif; font.pixelSize: 20; font.weight: Font.Bold
                         elide: Text.ElideRight
                         Layout.fillWidth: true
@@ -147,7 +162,7 @@ Item {
                 width: ListView.view.width
                 height: 72
                 focusPolicy: Qt.StrongFocus
-                onClicked: { store.openSurah(modelData.number); page.opened() }
+                onClicked: store.openSurah(modelData.number)
                 Accessible.name: "سورة " + modelData.name + "، التقدم " + Format.percent(done, count)
 
                 background: Rectangle {
@@ -229,7 +244,7 @@ Item {
                 width: GridView.view.cellWidth - 8
                 height: GridView.view.cellHeight - 8
                 focusPolicy: Qt.StrongFocus
-                onClicked: { store.openSurah(modelData.number); page.opened() }
+                onClicked: store.openSurah(modelData.number)
                 Accessible.name: "سورة " + modelData.name + "، التقدم " + Format.percent(done, count)
 
                 background: Item {

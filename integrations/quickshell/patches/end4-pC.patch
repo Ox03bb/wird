@@ -1,0 +1,100 @@
+diff --git a/shell.qml b/shell.qml
+--- a/shell.qml
++++ b/shell.qml
+@@ -5,2 +5,4 @@
+ //@ pragma Env QT_LOGGING_RULES=qt.text.font.db.info=false
++//@ pragma Env QML_IMPORT_PATH=@WIRD_QML_IMPORT_PATH@
++//@ pragma Env WIRD_DAEMON_PATH=@WIRD_DAEMON_PATH@
+ // Remove two slashes below and adjust the value to change the UI scale
+diff --git a/modules/common/Config.qml b/modules/common/Config.qml
+--- a/modules/common/Config.qml
++++ b/modules/common/Config.qml
+@@ -321,1 +321,8 @@
++                    property JsonObject wird: JsonObject {
++                        property bool enable: true
++                        property string placementStrategy: "free"
++                        property real x: 32
++                        property real y: 180
++                        property real z: 0
++                    }
+                     property JsonObject weather: JsonObject {
+diff --git a/modules/ii/background/WidgetsLoader.qml b/modules/ii/background/WidgetsLoader.qml
+--- a/modules/ii/background/WidgetsLoader.qml
++++ b/modules/ii/background/WidgetsLoader.qml
+@@ -49,6 +49,7 @@
+             { key: "todo" },
+             { key: "timers" },
+             { key: "customText" },
++            { key: "wird" },
+         ]
+ 
+         delegate: FadeLoader {
+@@ -81,6 +82,7 @@
+                     case "todo":        return todoComp
+                     case "timers":      return timersComp
+                     case "customText":  return customTextComp
++                    case "wird":        return wirdComp
+                 }
+                 return null
+             }
+@@ -283,1 +285,12 @@
+-}
+\ No newline at end of file
++    Component {
++        id: wirdComp
++        WirdDailyWidget {
++            screenWidth: root.screen.width
++            screenHeight: root.screen.height
++            scaledScreenWidth: root.screen.width
++            scaledScreenHeight: root.screen.height
++            wallpaperScale: 1
++            wallpaperItem: root.wallpaperItem
++        }
++    }
++}
+diff --git a/modules/ii/background/widgets/WirdDailyWidget.qml b/modules/ii/background/widgets/WirdDailyWidget.qml
+new file mode 100644
+--- /dev/null
++++ b/modules/ii/background/widgets/WirdDailyWidget.qml
+@@ -0,0 +1,34 @@
++import QtQuick
++import qs.modules.ii.background.widgets
++import WirdClient as WirdClientModule
++import WirdUI as WirdUIModule
++
++AbstractBackgroundWidget {
++    id: root
++
++    configEntryName: "wird"
++    visibleWhenLocked: false
++    implicitWidth: 420
++    implicitHeight: 680
++
++    WirdClientModule.WirdClient {
++        id: client
++        Component.onCompleted: start()
++    }
++
++    WirdUIModule.WirdWidget {
++        anchors.fill: parent
++
++        store: client.progress
++        settings: client.settings
++        quran: client.quran
++        reminder: client.reminder
++        backendClient: client
++
++        connected: client.connected
++        loading: client.loading
++        error: client.error
++
++        resourcePrefix: "qrc:/qt/qml/WirdUI"
++    }
++}
+diff --git a/services/DesktopWidgets.qml b/services/DesktopWidgets.qml
+--- a/services/DesktopWidgets.qml
++++ b/services/DesktopWidgets.qml
+@@ -18,2 +18,3 @@
+         { key: "userCard",    icon: "person",            name: Translation.tr("User Card") },
++        { key: "wird",        icon: "menu_book",         name: "Wird" },
+         { key: "todo",        icon: "add_task",          name: Translation.tr("To-Do") },

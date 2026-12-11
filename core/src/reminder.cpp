@@ -1,7 +1,7 @@
-#include "reminder.h"
+#include "wird/reminder.h"
 
-#include "appsettings.h"
-#include "progressstore.h"
+#include "wird/appsettings.h"
+#include "wird/progressstore.h"
 
 Reminder::Reminder(AppSettings *settings, ProgressStore *store, QObject *parent)
     : QObject(parent), m_settings(settings), m_store(store)

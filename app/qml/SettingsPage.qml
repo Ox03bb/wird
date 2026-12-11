@@ -5,6 +5,8 @@ import QtQuick.Layouts
 Flickable {
     id: page
     signal back()
+    property var store
+    property var settings
 
     clip: true
     boundsBehavior: Flickable.StopAtBounds

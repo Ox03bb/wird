@@ -3,6 +3,7 @@
 #include <QObject>
 #include <QSettings>
 #include <QString>
+#include <memory>
 
 // Device-level preferences (appearance, reading, reminder), persisted with QSettings.
 class AppSettings final : public QObject
@@ -27,6 +28,8 @@ public:
     bool reminderEnabled() const { return m_reminder; }
     int reminderHour() const { return m_hour; }
     int reminderMinute() const { return m_minute; }
+    bool persist();
+    void reload();
 
     void setStyle(const QString &v);
     void setMode(const QString &v);
@@ -46,7 +49,7 @@ signals:
 private:
     void init();
 
-    QSettings m_store;
+    std::unique_ptr<QSettings> m_store;
     QString m_style = QStringLiteral("brown");
     QString m_mode = QStringLiteral("auto");
     QString m_fontSize = QStringLiteral("m");

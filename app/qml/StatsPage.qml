@@ -4,6 +4,7 @@ import QtQuick.Layouts
 
 Flickable {
     id: page
+    property var store
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width

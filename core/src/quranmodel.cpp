@@ -1,5 +1,5 @@
-#include "quranmodel.h"
-#include "quranunits.h"
+#include "wird/quranmodel.h"
+#include "wird/quranunits.h"
 
 #include <QDebug>
 #include <QFile>

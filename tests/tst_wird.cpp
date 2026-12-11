@@ -2,10 +2,10 @@
 #include <QTemporaryDir>
 #include <QtTest>
 
-#include "appsettings.h"
-#include "progressstore.h"
-#include "quranmodel.h"
-#include "reminder.h"
+#include "wird/appsettings.h"
+#include "wird/progressstore.h"
+#include "wird/quranmodel.h"
+#include "wird/reminder.h"
 
 using namespace Wird;
 

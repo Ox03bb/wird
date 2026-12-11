@@ -6,16 +6,33 @@ Item {
     id: page
     signal back()
     signal finished()
+    property var store
+    property var quran
 
     readonly property int surah: store.currentSurah
     readonly property int ayah: store.currentAyah
-    readonly property int count: quran.ayahCount(surah)
-    readonly property string text: quran.ayahText(surah, ayah)
+    readonly property int count: {
+        quran.metadataRevision
+        return quran.ayahCount(surah)
+    }
+    readonly property string text: {
+        quran.cacheRevision
+        return quran.ayahText(surah, ayah)
+    }
+    readonly property string ayahError: {
+        quran.cacheRevision
+        return quran.ayahError(surah, ayah)
+    }
     readonly property int done: store.readCounts[surah - 1] || 0
     readonly property bool last: ayah === count
 
-    function next() { if (store.nextAyah()) page.finished(); flick.contentY = 0 }
+    function next() { store.nextAyah(); flick.contentY = 0 }
     function previous() { store.previousAyah(); flick.contentY = 0 }
+
+    Connections {
+        target: store
+        function onNextAyahFinished(finishedSurah) { if (finishedSurah) page.finished() }
+    }
 
     // Longer verses get smaller type so they fit comfortably.
     readonly property real baseSize: text.length < 70 ? 32 : text.length < 150 ? 28 : text.length < 300 ? 24 : 21
@@ -40,7 +57,10 @@ Item {
                 spacing: 0
                 Txt {
                     Layout.fillWidth: true
-                    text: "سورة " + quran.surahName(page.surah)
+                    text: {
+                        quran.metadataRevision
+                        return "سورة " + quran.surahName(page.surah)
+                    }
                     font.family: Theme.serif; font.pixelSize: 22; font.weight: Font.Bold
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -88,7 +108,8 @@ Item {
 
                     Txt {
                         Layout.fillWidth: true
-                        visible: page.ayah === 1 && quran.bismillah(page.surah) !== ""
+                        visible: page.ayah === 1 && quran.cacheRevision >= 0
+                                 && quran.bismillah(page.surah) !== ""
                         text: quran.bismillah(page.surah)
                         font.family: Theme.quran; font.pixelSize: 20
                         lineHeightMode: Text.FixedHeight
@@ -100,7 +121,9 @@ Item {
                     Txt {
                         id: verse
                         Layout.fillWidth: true
-                        text: quran.error !== "" ? "تعذّر تحميل القرآن: " + quran.error : page.text
+                        text: page.ayahError !== ""
+                              ? "تعذّر تحميل الآية: " + page.ayahError
+                              : quran.error !== "" ? "تعذّر تحميل القرآن: " + quran.error : page.text
                         font.family: Theme.quran
                         font.pixelSize: page.fontPx
                         lineHeightMode: Text.FixedHeight
@@ -109,6 +132,12 @@ Item {
                         wrapMode: Text.WordWrap
                         textFormat: Text.PlainText
                         Accessible.name: text
+                    }
+                    ActionButton {
+                        Layout.alignment: Qt.AlignHCenter
+                        visible: page.ayahError !== ""
+                        text: "إعادة المحاولة"
+                        onClicked: quran.retryAyah(page.surah, page.ayah)
                     }
                     Ornament {
                         Layout.alignment: Qt.AlignHCenter
