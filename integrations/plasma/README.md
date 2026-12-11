@@ -1,23 +1,42 @@
 # تكامل KDE Plasma 6
 
-يوفر هذا التكامل أداة Plasma أصلية تستخدم واجهة Wird ووحدات QML والخدمة الخلفية نفسها الموجودة في التطبيق وتكامل Quickshell. لا يحتاج بناء الأداة إلى KDE Frameworks؛ يجب تثبيت Plasma 6 وQt 6.5 أو أحدث لتشغيلها.
+يوفر هذا التكامل أداة Plasma أصلية تستخدم واجهة Wird ووحدات QML والخدمة الخلفية نفسها الموجودة في التطبيق وتكامل Quickshell. يثبت السكربت الأداة للمستخدم الحالي باستخدام `kpackagetool6`، فتظهر في قائمة أدوات Plasma ضمن **إضافة عناصر واجهة**. لا يحتاج البناء إلى KDE Frameworks؛ يتطلب التشغيل Plasma 6 وQt 6.5 أو أحدث.
 
-## البناء والتثبيت
+## التثبيت
 
-من جذر المستودع، ابنِ المشروع مع تفعيل هدف Plasma:
+من جذر المستودع شغّل:
 
 ```sh
-cmake -S . -B build -DCMAKE_INSTALL_PREFIX=/usr -DBUILD_PLASMA_WIDGET=ON
-cmake --build build
-sudo cmake --install build
+bash integrations/plasma/install.sh
 ```
 
-إذا كان prefix يتطلب صلاحيات إدارية، استخدم الصلاحيات المطلوبة عند التثبيت. يثبت الأمر خدمة Wird ووحدات QML والأداة في مسارات النظام، ويضع الخدمة تحت `libexec/wird`.
+يبني السكربت خدمة Wird ووحدات QML إلى `~/.local/opt/wird-plasma`، ويسجل الأداة للمستخدم الحالي. يضيف أيضاً مسار وحدات QML إلى بيئة جلسة Plasma؛ سجّل الخروج ثم الدخول ليحمّل `plasmashell` هذا المسار.
 
-بعد التثبيت، أضف **وِرْد** من وضع تحرير سطح المكتب عبر **إضافة عناصر واجهة**. يمكن أيضاً استخدامه كأداة لوحة؛ افتح الأداة لعرض الواجهة الكاملة.
+بعدها أضف **وِرْد** من وضع تحرير سطح المكتب عبر **إضافة عناصر واجهة**. لتجربته في نافذة مستقلة دون إضافته لسطح المكتب:
 
-## التشغيل والإزالة
+```sh
+QML_IMPORT_PATH="$HOME/.local/opt/wird-plasma/lib/qt6/qml" \
+QML2_IMPORT_PATH="$HOME/.local/opt/wird-plasma/lib/qt6/qml" \
+  plasmoidviewer --applet org.wird.daily --formfactor application
+```
 
-تبدأ الأداة خدمة `wird-daemon` عند الحاجة. لا يتطلب ذلك تشغيل التطبيق `wird`، وتُشارك إعدادات القراءة والتقدم بين جميع عملاء Wird.
+## التحديث والإزالة
 
-لإزالة التكامل، احذف مجلد الأداة `share/plasma/plasmoids/org.wird.daily` من prefix التثبيت، وأزل الخدمة من `libexec/wird` ووحدتي QML من `${CMAKE_INSTALL_LIBDIR}/qt6/qml/WirdClient` و`${CMAKE_INSTALL_LIBDIR}/qt6/qml/WirdUI` عند عدم استخدامها من تكامل آخر. لا تحذف وحدات QML أو الخدمة إذا كانت تكاملات أخرى تعتمد عليها.
+بعد تعديل ملفات المشروع، حدّث التكامل دون إعادة تثبيته:
+
+```sh
+bash integrations/plasma/update.sh
+```
+
+لإزالة أداة Plasma وملفات التشغيل الخاصة بها:
+
+```sh
+bash integrations/plasma/uninstall.sh
+```
+
+تحذف الإزالة فقط حزمة الأداة التي سجلها التكامل، مجلد التشغيل الخاص به، وملف بيئة Plasma الذي أنشأه. لا تحذف إعدادات التقدم والقراءة. سجّل الخروج ثم الدخول بعد التحديث أو الإزالة لإعادة تحميل بيئة Plasma.
+
+| المتغير | الوصف |
+| --- | --- |
+| `WIRD_PLASMA_PREFIX` | مجلد التشغيل الخاص؛ الافتراضي `~/.local/opt/wird-plasma`. يجب أن يكون مجلداً مخصصاً باسم `wird-plasma` داخل مجلد المنزل. |
+| `BUILD_DIR` | مجلد بناء CMake؛ الافتراضي `${XDG_CACHE_HOME:-~/.cache}/wird/plasma-build`. |
