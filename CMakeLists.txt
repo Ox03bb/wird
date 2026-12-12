@@ -75,6 +75,7 @@ if(BUILD_CLIENT)
     )
     target_include_directories(wird_client PUBLIC client/src shared)
     target_link_libraries(wird_client PUBLIC Qt6::Core Qt6::Network Qt6::Qml)
+    target_compile_definitions(wird_client PRIVATE WIRD_VERSION="${PROJECT_VERSION}")
     if(BUILD_DAEMON)
         target_compile_definitions(wird_client PRIVATE
             WIRD_DAEMON_DEV_PATH="$<TARGET_FILE:wird-daemon>"
@@ -224,6 +225,11 @@ if(BUILD_DAEMON)
       install(TARGETS wird-daemon RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/wird)
    endif()
 endif()
+
+install(PROGRAMS integrations/update-runtime.sh
+    DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/wird
+    RENAME wird-update-runtime
+)
 
 if(WIRD_BUILD_TESTS)
     enable_testing()

@@ -203,6 +203,16 @@ class TstClient : public QObject
     Q_OBJECT
 
 private slots:
+    void releaseUpdatesAreDisabledWithoutAnIntegration()
+    {
+        ScopedEnvironment daemonPath("WIRD_DAEMON_PATH", QByteArray{});
+        WirdClient client;
+        QVERIFY(!client.updateSupported());
+        client.checkForUpdates();
+        QVERIFY(!client.checkingUpdates());
+        QVERIFY(!client.updateAvailable());
+    }
+
     void startsDaemonWhenMissing()
     {
         QTemporaryDir dir;

@@ -7,6 +7,7 @@ Flickable {
     signal back()
     property var store
     property var settings
+    property var updateClient
 
     clip: true
     boundsBehavior: Flickable.StopAtBounds
@@ -361,6 +362,32 @@ Flickable {
                 }
             }
             Txt { visible: page.notice !== ""; text: page.notice; px: 12; role: "muted"; Accessible.role: Accessible.StaticText }
+        }
+
+        Section {
+            title: "التحديثات"
+            visible: updateClient && updateClient.updateSupported
+            Txt {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                px: 12
+                role: "muted"
+                text: updateClient.updateStatus
+            }
+            ChoiceButton {
+                Layout.fillWidth: true
+                text: "التحقق من وجود تحديث"
+                enabled: !updateClient.checkingUpdates && !updateClient.installingUpdate
+                onClicked: updateClient.checkForUpdates()
+            }
+            ChoiceButton {
+                Layout.fillWidth: true
+                visible: updateClient.updateAvailable
+                text: "تثبيت التحديث " + updateClient.latestVersion
+                selected: true
+                enabled: !updateClient.checkingUpdates && !updateClient.installingUpdate
+                onClicked: updateClient.installUpdate()
+            }
         }
 
         // ---- About ----

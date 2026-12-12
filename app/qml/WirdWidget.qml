@@ -232,6 +232,7 @@ Item {
                     SettingsPage {
                         store: widget.store
                         settings: widget.settings
+                        updateClient: widget.backendClient
                         onBack: widget.openSettings()
                     }
                 }

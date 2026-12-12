@@ -82,6 +82,7 @@ wird_install_release_runtime() (
     fi
 
     if [[ ! -x "$temporary_dir/libexec/wird/wird-daemon" \
+        || ! -x "$temporary_dir/libexec/wird/wird-update-runtime" \
         || ! -f "$temporary_dir/lib/qt6/qml/WirdClient/qmldir" \
         || ! -f "$temporary_dir/lib/qt6/qml/WirdUI/qmldir" ]]; then
         printf 'Error: release asset %s does not contain a complete Wird runtime.\n' \

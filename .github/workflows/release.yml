@@ -71,10 +71,13 @@ jobs:
           DESTDIR="$PWD/stage/plasma" cmake --install build/release-plasma
           mkdir -p release-assets
           tar -C stage/plasma/usr -czf release-assets/wird-linux-x86_64-plasma.tar.gz lib libexec
-          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'libexec/wird/wird-daemon'
-          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'lib/qt6/qml/WirdClient/qmldir'
-          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'lib/qt6/qml/WirdUI/qmldir'
+          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz > "$RUNNER_TEMP/plasma-asset.list"
+          grep -Fxq 'libexec/wird/wird-daemon' "$RUNNER_TEMP/plasma-asset.list"
+          grep -Fxq 'libexec/wird/wird-update-runtime' "$RUNNER_TEMP/plasma-asset.list"
+          grep -Fxq 'lib/qt6/qml/WirdClient/qmldir' "$RUNNER_TEMP/plasma-asset.list"
+          grep -Fxq 'lib/qt6/qml/WirdUI/qmldir' "$RUNNER_TEMP/plasma-asset.list"
           test -x stage/plasma/usr/libexec/wird/wird-daemon
+          test -x stage/plasma/usr/libexec/wird/wird-update-runtime
 
       - name: Build Quickshell runtime asset
         run: |
@@ -92,10 +95,13 @@ jobs:
           DESTDIR="$PWD/stage/quickshell" cmake --install build/release-quickshell
           mkdir -p release-assets
           tar -C stage/quickshell/usr -czf release-assets/wird-linux-x86_64-quickshell.tar.gz lib libexec
-          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'libexec/wird/wird-daemon'
-          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'lib/qt6/qml/WirdClient/qmldir'
-          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'lib/qt6/qml/WirdUI/qmldir'
+          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz > "$RUNNER_TEMP/quickshell-asset.list"
+          grep -Fxq 'libexec/wird/wird-daemon' "$RUNNER_TEMP/quickshell-asset.list"
+          grep -Fxq 'libexec/wird/wird-update-runtime' "$RUNNER_TEMP/quickshell-asset.list"
+          grep -Fxq 'lib/qt6/qml/WirdClient/qmldir' "$RUNNER_TEMP/quickshell-asset.list"
+          grep -Fxq 'lib/qt6/qml/WirdUI/qmldir' "$RUNNER_TEMP/quickshell-asset.list"
           test -x stage/quickshell/usr/libexec/wird/wird-daemon
+          test -x stage/quickshell/usr/libexec/wird/wird-update-runtime
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
