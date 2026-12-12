@@ -132,7 +132,7 @@ private slots:
                               {"socketPath", ""},
                               {"token", "stale-token"},
                               {"protocolVersion", 1},
-                              {"daemonVersion", "0.2.0"}})
+                              {"daemonVersion", "0.3.0"}})
                               .toJson(QJsonDocument::Compact));
         runtimeFile.close();
 

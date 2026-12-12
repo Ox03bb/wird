@@ -104,7 +104,7 @@ private:
                                       {"error", "Authentication failed"}});
                 } else {
                     respond(id, 0, QJsonObject{{"protocolVersion", 1},
-                                               {"daemonVersion", "0.2.0"},
+                                               {"daemonVersion", "0.3.0"},
                                                {"pid", QCoreApplication::applicationPid()},
                                                {"execPath", "/tmp/wird-daemon"}});
                 }
@@ -239,7 +239,7 @@ private slots:
                               {"pid", QCoreApplication::applicationPid()},
                               {"socketName", socketName},
                               {"token", "test-token"},
-                              {"daemonVersion", "0.2.0"}})
+                              {"daemonVersion", "0.3.0"}})
                               .toJson(QJsonDocument::Compact));
         runtimeFile.close();
 
@@ -289,7 +289,7 @@ private slots:
                               {"pid", QCoreApplication::applicationPid()},
                               {"socketName", socketName},
                               {"token", "test-token"},
-                              {"daemonVersion", "0.2.0"}})
+                              {"daemonVersion", "0.3.0"}})
                               .toJson(QJsonDocument::Compact));
         runtimeFile.close();
 
