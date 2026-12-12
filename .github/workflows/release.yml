@@ -5,34 +5,31 @@ on:
     branches:
       - release
 
+# Read-only by default; only the publish job can write.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash # enables -eo pipefail
+
+env:
+  QT_VERSION: 6.8.3
+
 jobs:
-  publish:
+  # Fail fast, before spending time on Qt and compilation.
+  prepare:
+    name: Check version and tag
     runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - name: Check out release commit
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Install build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes ninja-build
-
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: 6.8.3
-          host: linux
-          target: desktop
-          arch: gcc_64
+        uses: actions/checkout@v7
 
       - name: Read version and check tag
         id: version
@@ -55,60 +52,122 @@ jobs:
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - name: Build Plasma runtime asset
-        run: |
-          cmake -S . -B build/release-plasma -G Ninja \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_INSTALL_LIBDIR=lib \
-            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-            -DBUILD_APP=OFF \
-            -DBUILD_DAEMON=ON \
-            -DBUILD_CLIENT=ON \
-            -DBUILD_WIDGET=OFF \
-            -DBUILD_PLASMA_WIDGET=ON \
-            -DWIRD_BUILD_TESTS=OFF
-          cmake --build build/release-plasma --parallel
-          DESTDIR="$PWD/stage/plasma" cmake --install build/release-plasma
-          mkdir -p release-assets
-          tar -C stage/plasma/usr -czf release-assets/wird-linux-x86_64-plasma.tar.gz lib libexec
-          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz > "$RUNNER_TEMP/plasma-asset.list"
-          grep -Fxq 'libexec/wird/wird-daemon' "$RUNNER_TEMP/plasma-asset.list"
-          grep -Fxq 'libexec/wird/wird-update-runtime' "$RUNNER_TEMP/plasma-asset.list"
-          grep -Fxq 'lib/qt6/qml/WirdClient/qmldir' "$RUNNER_TEMP/plasma-asset.list"
-          grep -Fxq 'lib/qt6/qml/WirdUI/qmldir' "$RUNNER_TEMP/plasma-asset.list"
-          test -x stage/plasma/usr/libexec/wird/wird-daemon
-          test -x stage/plasma/usr/libexec/wird/wird-update-runtime
+  build:
+    name: Build ${{ matrix.variant }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: plasma
+            widget: "OFF"
+            plasma_widget: "ON"
+          - variant: quickshell
+            widget: "ON"
+            plasma_widget: "OFF"
+    env:
+      BUILD_DIR: build/release-${{ matrix.variant }}
+      STAGE_DIR: stage/${{ matrix.variant }}
+      ASSET: wird-linux-x86_64-${{ matrix.variant }}.tar.gz
+    steps:
+      # ---- Setup ----
+      - name: Check out release commit
+        uses: actions/checkout@v7
 
-      - name: Build Quickshell runtime asset
+      - name: Install build tools
         run: |
-          cmake -S . -B build/release-quickshell -G Ninja \
-            -DCMAKE_INSTALL_PREFIX=/usr \
-            -DCMAKE_INSTALL_LIBDIR=lib \
-            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-            -DBUILD_APP=OFF \
-            -DBUILD_DAEMON=ON \
-            -DBUILD_CLIENT=ON \
-            -DBUILD_WIDGET=ON \
-            -DBUILD_PLASMA_WIDGET=OFF \
-            -DWIRD_BUILD_TESTS=OFF
-          cmake --build build/release-quickshell --parallel
-          DESTDIR="$PWD/stage/quickshell" cmake --install build/release-quickshell
-          mkdir -p release-assets
-          tar -C stage/quickshell/usr -czf release-assets/wird-linux-x86_64-quickshell.tar.gz lib libexec
-          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz > "$RUNNER_TEMP/quickshell-asset.list"
-          grep -Fxq 'libexec/wird/wird-daemon' "$RUNNER_TEMP/quickshell-asset.list"
-          grep -Fxq 'libexec/wird/wird-update-runtime' "$RUNNER_TEMP/quickshell-asset.list"
-          grep -Fxq 'lib/qt6/qml/WirdClient/qmldir' "$RUNNER_TEMP/quickshell-asset.list"
-          grep -Fxq 'lib/qt6/qml/WirdUI/qmldir' "$RUNNER_TEMP/quickshell-asset.list"
-          test -x stage/quickshell/usr/libexec/wird/wird-daemon
-          test -x stage/quickshell/usr/libexec/wird/wird-update-runtime
+          sudo apt-get update
+          sudo apt-get install --yes ninja-build
 
-      - name: Publish GitHub release
-        uses: softprops/action-gh-release@v2
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
         with:
-          tag_name: ${{ steps.version.outputs.tag }}
+          version: ${{ env.QT_VERSION }}
+          host: linux
+          target: desktop
+          arch: linux_gcc_64
+          cache: true
+
+      # ---- Build ----
+      - name: Configure
+        run: |
+          cmake -S . -B "$BUILD_DIR" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DBUILD_APP=OFF \
+            -DBUILD_DAEMON=ON \
+            -DBUILD_CLIENT=ON \
+            -DBUILD_WIDGET=${{ matrix.widget }} \
+            -DBUILD_PLASMA_WIDGET=${{ matrix.plasma_widget }} \
+            -DWIRD_BUILD_TESTS=OFF
+
+      - name: Compile
+        run: cmake --build "$BUILD_DIR" --parallel
+
+      # ---- Install and package ----
+      - name: Install into staging directory
+        run: DESTDIR="$PWD/$STAGE_DIR" cmake --install "$BUILD_DIR"
+
+      - name: Package
+        run: |
+          mkdir -p release-assets
+          tar -C "$STAGE_DIR/usr" -czf "release-assets/$ASSET" lib libexec
+
+      - name: Verify package
+        run: |
+          list="$RUNNER_TEMP/asset.list"
+          tar -tzf "release-assets/$ASSET" > "$list"
+
+          for file in \
+            libexec/wird/wird-daemon \
+            libexec/wird/wird-update-runtime \
+            lib/qt6/qml/WirdClient/qmldir \
+            lib/qt6/qml/WirdUI/qmldir
+          do
+            if ! grep -Fxq "$file" "$list"; then
+              echo "::error::$file is missing from $ASSET"
+              exit 1
+            fi
+          done
+
+          for binary in wird-daemon wird-update-runtime; do
+            if [[ ! -x "$STAGE_DIR/usr/libexec/wird/$binary" ]]; then
+              echo "::error::$binary is not executable"
+              exit 1
+            fi
+          done
+
+      - name: Upload asset
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.variant }}
+          path: release-assets/${{ env.ASSET }}
+          if-no-files-found: error
+          compression-level: 0 # already gzipped
+
+  publish:
+    name: Publish GitHub release
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download built assets
+        uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ needs.prepare.outputs.tag }}
           target_commitish: ${{ github.sha }}
-          name: Wird ${{ steps.version.outputs.tag }}
+          name: Wird ${{ needs.prepare.outputs.tag }}
           generate_release_notes: true
           files: release-assets/*.tar.gz
           fail_on_unmatched_files: true
