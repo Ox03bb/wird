@@ -67,6 +67,33 @@ while true; do
     fi
 done
 
+install_method=build
+if [[ "$operation" != "uninstall" ]]; then
+    printf '\nChoose an installation method:\n'
+    printf '  1) Install prebuilt files from the latest GitHub release\n'
+    printf '  2) Build manually from source (current method)\n'
+    while true; do
+        printf '\nChoose a method [1-2]: '
+        if ! read -r choice; then
+            printf '\nError: could not read your selection.\n' >&2
+            exit 1
+        fi
+        case "$choice" in
+            1)
+                install_method=release
+                break
+                ;;
+            2)
+                install_method=build
+                break
+                ;;
+            *)
+                printf 'Please enter 1 or 2.\n'
+                ;;
+        esac
+    done
+fi
+
 printf '\nChoose a platform:\n'
 printf '  1) KDE Plasma 6\n'
 printf '  2) Quickshell\n'
@@ -79,9 +106,11 @@ while true; do
     fi
     case "$choice" in
         1)
-            exec bash "$script_dir/integrations/plasma/$operation.sh"
+            platform=plasma
+            break
             ;;
         2)
+            platform=quickshell
             break
             ;;
         3)
@@ -93,6 +122,16 @@ while true; do
             ;;
     esac
 done
+
+if [[ "$install_method" == "release" ]]; then
+    source "$script_dir/integrations/release.sh"
+    wird_check_release_runtime_asset "$platform"
+fi
+
+if [[ "$platform" == "plasma" ]]; then
+    WIRD_INSTALL_METHOD="$install_method" \
+        exec bash "$script_dir/integrations/plasma/$operation.sh"
+fi
 
 quickshell_root="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell"
 configs=()
@@ -160,4 +199,5 @@ else
 fi
 
 config_dir="$(cd -- "$config_dir" && pwd -P)"
-END4_CONFIG_DIR="$config_dir" bash "$script_dir/integrations/quickshell/$operation.sh"
+END4_CONFIG_DIR="$config_dir" WIRD_INSTALL_METHOD="$install_method" \
+    bash "$script_dir/integrations/quickshell/$operation.sh"

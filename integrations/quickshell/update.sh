@@ -66,10 +66,6 @@ if [[ "$(uname -s)" != "Linux" ]]; then
     printf 'Error: this integration requires Linux.\n' >&2
     exit 1
 fi
-if ! command -v cmake >/dev/null 2>&1; then
-    printf 'Error: required command not found: cmake\n' >&2
-    exit 1
-fi
 if [[ ! -f "$install_marker" ]] \
     || [[ "$(cat "$install_marker")" != "wird-end4pC-runtime-v1" ]]; then
     printf 'Error: Wird is not installed in %s; run install.sh first.\n' "$config_dir" >&2
@@ -92,16 +88,32 @@ if ! grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file" \
     exit 1
 fi
 
-cmake -S "$project_root" -B "$build_dir" \
-    -DCMAKE_INSTALL_PREFIX="$install_prefix" \
-    -DCMAKE_INSTALL_LIBDIR=lib \
-    -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-    -DBUILD_APP=OFF \
-    -DBUILD_DAEMON=ON \
-    -DBUILD_CLIENT=ON \
-    -DBUILD_WIDGET=ON \
-    -DWIRD_BUILD_TESTS=OFF
-cmake --build "$build_dir" --parallel
-cmake --install "$build_dir"
+case "${WIRD_INSTALL_METHOD:-build}" in
+    build)
+        if ! command -v cmake >/dev/null 2>&1; then
+            printf 'Error: required command not found: cmake\n' >&2
+            exit 1
+        fi
+        cmake -S "$project_root" -B "$build_dir" \
+            -DCMAKE_INSTALL_PREFIX="$install_prefix" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DBUILD_APP=OFF \
+            -DBUILD_DAEMON=ON \
+            -DBUILD_CLIENT=ON \
+            -DBUILD_WIDGET=ON \
+            -DWIRD_BUILD_TESTS=OFF
+        cmake --build "$build_dir" --parallel
+        cmake --install "$build_dir"
+        ;;
+    release)
+        source "$script_dir/../release.sh"
+        wird_install_release_runtime quickshell "$install_prefix"
+        ;;
+    *)
+        printf 'Error: unknown installation method: %s\n' "$WIRD_INSTALL_METHOD" >&2
+        exit 2
+        ;;
+esac
 
 printf 'Updated changed Wird files in %s. Restart Quickshell to load them.\n' "$config_dir"

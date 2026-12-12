@@ -58,9 +58,22 @@ fi
 
 trap 'wird_plasma_cleanup_package' EXIT
 wird_plasma_prepare_package
-wird_plasma_write_install_marker
-wird_plasma_build_and_install_runtime
+case "${WIRD_INSTALL_METHOD:-build}" in
+    build)
+        wird_plasma_require_build_tools
+        wird_plasma_build_and_install_runtime
+        ;;
+    release)
+        source "$script_dir/../release.sh"
+        wird_install_release_runtime plasma "$install_prefix"
+        ;;
+    *)
+        printf 'Error: unknown installation method: %s\n' "$WIRD_INSTALL_METHOD" >&2
+        exit 2
+        ;;
+esac
 wird_plasma_check_runtime
+wird_plasma_write_install_marker
 wird_plasma_write_environment_file
 if (( upgrade_applet )); then
     kpackagetool6 --type Plasma/Applet --upgrade "$package_dir"

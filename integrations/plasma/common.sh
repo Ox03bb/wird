@@ -44,12 +44,19 @@ wird_plasma_require_environment() {
     env_dir="$config_home/plasma-workspace/env"
     env_file="$env_dir/wird-plasma.sh"
     package_dir_user="$data_home/plasma/plasmoids/$applet_id"
-    for command in cmake kpackagetool6 realpath cmp grep mktemp sed; do
+    for command in kpackagetool6 realpath cmp grep mktemp sed; do
         if ! command -v "$command" >/dev/null 2>&1; then
             printf 'Error: required command not found: %s\n' "$command" >&2
             return 1
         fi
     done
+}
+
+wird_plasma_require_build_tools() {
+    if ! command -v cmake >/dev/null 2>&1; then
+        printf 'Error: required command not found: cmake\n' >&2
+        return 1
+    fi
 }
 
 wird_plasma_render_environment() {

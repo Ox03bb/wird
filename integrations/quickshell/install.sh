@@ -76,7 +76,7 @@ if [[ "$(uname -s)" != "Linux" ]]; then
     exit 1
 fi
 
-for command in cmake patch; do
+for command in patch; do
     if ! command -v "$command" >/dev/null 2>&1; then
         printf 'Error: required command not found: %s\n' "$command" >&2
         exit 1
@@ -168,16 +168,32 @@ if ! patch --dry-run --silent -p1 -d "$config_dir" < "$configured_patch"; then
     exit 1
 fi
 
-cmake -S "$project_root" -B "$build_dir" \
-    -DCMAKE_INSTALL_PREFIX="$install_prefix" \
-    -DCMAKE_INSTALL_LIBDIR=lib \
-    -DCMAKE_INSTALL_LIBEXECDIR=libexec \
-    -DBUILD_APP=OFF \
-    -DBUILD_DAEMON=ON \
-    -DBUILD_CLIENT=ON \
-    -DBUILD_WIDGET=ON \
-    -DWIRD_BUILD_TESTS=OFF
-cmake --build "$build_dir" --parallel
+case "${WIRD_INSTALL_METHOD:-build}" in
+    build)
+        if ! command -v cmake >/dev/null 2>&1; then
+            printf 'Error: required command not found: cmake\n' >&2
+            exit 1
+        fi
+        cmake -S "$project_root" -B "$build_dir" \
+            -DCMAKE_INSTALL_PREFIX="$install_prefix" \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DBUILD_APP=OFF \
+            -DBUILD_DAEMON=ON \
+            -DBUILD_CLIENT=ON \
+            -DBUILD_WIDGET=ON \
+            -DWIRD_BUILD_TESTS=OFF
+        cmake --build "$build_dir" --parallel
+        ;;
+    release)
+        source "$script_dir/../release.sh"
+        wird_install_release_runtime quickshell "$install_prefix"
+        ;;
+    *)
+        printf 'Error: unknown installation method: %s\n' "$WIRD_INSTALL_METHOD" >&2
+        exit 2
+        ;;
+esac
 
 backup_temp="$(mktemp -d -- "$config_parent/.${config_folder}-wird-backup.tmp.XXXXXX")"
 if ! cp -a -- "$config_dir/." "$backup_temp/"; then
