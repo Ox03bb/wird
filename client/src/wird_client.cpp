@@ -50,6 +50,10 @@ WirdClient::WirdClient(QObject *parent)
     connect(&m_ipc, &IpcClient::messageReceived, this, &WirdClient::handleMessage);
     connect(&m_ipc, &IpcClient::errorOccurred, this, [this](const QString &message) {
         setError(message);
+        if (m_loading) {
+            m_loading = false;
+            emit loadingChanged();
+        }
         launchDaemon();
         scheduleRetry();
     });
@@ -698,6 +702,10 @@ void WirdClient::handleDisconnect()
 {
     m_snapshotInFlight = false;
     m_quran.resetInFlight();
+    if (m_loading) {
+        m_loading = false;
+        emit loadingChanged();
+    }
     if (m_connected) {
         m_connected = false;
         emit connectedChanged();

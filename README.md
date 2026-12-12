@@ -1,13 +1,12 @@
+![Qt 6](https://img.shields.io/badge/-Qt%206-41CD52?style=flat&logo=qt&logoColor=white)
+![QML](https://img.shields.io/badge/-QML-41CD52?style=flat&logo=qt&logoColor=white)
+![C++](https://img.shields.io/badge/-C++-00599C?style=flat&logo=cplusplus&logoColor=white)
+
 <div dir="rtl">
 
 # وِرْد
 
 ### نافذتك اليومية للقرآن الكريم
-
-![Qt 6](https://img.shields.io/badge/-Qt%206-41CD52?style=flat&logo=qt&logoColor=white)
-![QML](https://img.shields.io/badge/-QML-41CD52?style=flat&logo=qt&logoColor=white)
-![C++](https://img.shields.io/badge/-C++-00599C?style=flat&logo=cplusplus&logoColor=white)
-
 
 وِرْد تطبيق سطح مكتب عربي خفيف يساعدك على الاستمرار في وردك اليومي من القرآن الكريم، ولو بقراءة آية واحدة. يعرض السور والآيات بتشكيل، ويحفظ موضع القراءة والتقدّم، ويتابع أهداف القراءة والإكمال.
 

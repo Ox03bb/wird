@@ -39,6 +39,7 @@ public:
 
     int stateRequests() const { return m_stateRequests; }
     void failNextAyah() { m_failNextAyah = true; }
+    void failHello() { m_failHello = true; }
 
     void sendRevisionGap()
     {
@@ -98,10 +99,15 @@ private:
             const qint64 id = request.value("id").toInteger();
             const QString type = request.value("type").toString();
             if (type == QLatin1String("hello")) {
-                respond(id, 0, QJsonObject{{"protocolVersion", 1},
-                                           {"daemonVersion", "0.2.0"},
-                                           {"pid", QCoreApplication::applicationPid()},
-                                           {"execPath", "/tmp/wird-daemon"}});
+                if (m_failHello) {
+                    write(QJsonObject{{"id", id}, {"ok", false}, {"revision", 0},
+                                      {"error", "Authentication failed"}});
+                } else {
+                    respond(id, 0, QJsonObject{{"protocolVersion", 1},
+                                               {"daemonVersion", "0.2.0"},
+                                               {"pid", QCoreApplication::applicationPid()},
+                                               {"execPath", "/tmp/wird-daemon"}});
+                }
             } else if (type == QLatin1String("getState")) {
                 ++m_stateRequests;
                 const int revision = m_stateRequests == 1 ? 0 : 2;
@@ -141,6 +147,7 @@ private:
     QByteArray m_buffer;
     int m_stateRequests = 0;
     bool m_failNextAyah = false;
+    bool m_failHello = false;
 };
 
 class ScopedEnvironment final
@@ -211,6 +218,36 @@ private slots:
         client.checkForUpdates();
         QVERIFY(!client.checkingUpdates());
         QVERIFY(!client.updateAvailable());
+    }
+
+    void showsConnectionFailureAfterRejectedHandshake()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString appData = dir.filePath(QStringLiteral("data"));
+        QVERIFY(QDir().mkpath(appData));
+        ScopedEnvironment dataDir("WIRD_DATA_DIR", appData.toUtf8());
+
+        const QString socketName = QStringLiteral("wird-auth-test-%1")
+                                       .arg(QUuid::createUuid().toString(QUuid::Id128));
+        FakeDaemon daemon;
+        daemon.failHello();
+        QVERIFY(daemon.listen(socketName));
+        QFile runtimeFile(QDir(appData).filePath(QStringLiteral("runtime.json")));
+        QVERIFY(runtimeFile.open(QIODevice::WriteOnly));
+        runtimeFile.write(QJsonDocument(QJsonObject{
+                              {"pid", QCoreApplication::applicationPid()},
+                              {"socketName", socketName},
+                              {"token", "test-token"},
+                              {"daemonVersion", "0.2.0"}})
+                              .toJson(QJsonDocument::Compact));
+        runtimeFile.close();
+
+        WirdClient client;
+        client.start();
+        QTRY_VERIFY_WITH_TIMEOUT(!client.loading(), 3000);
+        QVERIFY(!client.connected());
+        QCOMPARE(client.error(), QStringLiteral("Authentication failed"));
     }
 
     void startsDaemonWhenMissing()
