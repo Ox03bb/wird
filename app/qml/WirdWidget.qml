@@ -10,6 +10,8 @@ Item {
     property var quran
     property var reminder
     property var backendClient
+    property var hostWindow
+    property bool windowsWidget: false
     property bool connected: false
     property bool loading: true
     property string error: ""
@@ -138,7 +140,14 @@ Item {
                         role: "orn"
                         Accessible.role: Accessible.Heading
                     }
-                    Item { Layout.fillWidth: true }
+                    Item {
+                        Layout.fillWidth: true
+                        DragHandler {
+                            enabled: widget.windowsWidget
+                            target: null
+                            onActiveChanged: if (active) widget.hostWindow.startSystemMove()
+                        }
+                    }
                     AbstractButton {
                         id: streakPill
                         implicitHeight: 44
@@ -158,6 +167,13 @@ Item {
                             Icon { name: "flame"; size: 18; color: Theme.orn }
                             Txt { text: Format.daysText(store.streak); px: 14; semi: true }
                         }
+                    }
+                    IconButton {
+                        visible: widget.windowsWidget
+                        iconName: "close"
+                        round: true
+                        Accessible.name: "إغلاق وِرْد"
+                        onClicked: Qt.quit()
                     }
                     IconButton {
                         iconName: "gear"; round: true

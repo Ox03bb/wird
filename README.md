@@ -34,6 +34,10 @@ ctest --test-dir build --output-on-failure
 
 لبناء أداة Plasma وتثبيتها، راجع [دليل تكامل KDE Plasma](./integrations/plasma/README.md).
 
+### أداة Windows العائمة
+
+على Windows 10 وWindows 11، يمكن بناء مُثبّت الأداة العائمة عبر CMake وNSIS؛ راجع [دليل تكامل Windows](./integrations/windows/README.md). لا يدعم Qt 6 Windows 7 أو Windows 8.
+
 ## صور التطبيق:
 
 بعدة مضاهر و ألوان مختلفة، مع إمكانية التبديل بين الوضع الفاتح والليلي والتلقائي

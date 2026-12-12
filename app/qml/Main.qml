@@ -8,8 +8,11 @@ ApplicationWindow {
     minimumWidth: 340
     minimumHeight: 560
     visible: true
+    flags: wirdWindowsWidget
+           ? Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint
+           : Qt.Window
     title: "وِرْد"
-    color: Theme.bg
+    color: wirdWindowsWidget ? "transparent" : Theme.bg
     font.family: Theme.ui
 
     WirdWidget {
@@ -20,6 +23,8 @@ ApplicationWindow {
         quran: quranBackend
         reminder: reminderBackend
         backendClient: wird
+        hostWindow: window
+        windowsWidget: wirdWindowsWidget
         connected: wird.connected
         loading: wird.loading
         error: wird.error

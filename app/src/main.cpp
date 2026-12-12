@@ -6,6 +6,7 @@
 #include <QQmlContext>
 #include <QQuickWindow>
 #include <QQuickStyle>
+#include <QScreen>
 #include <QTimer>
 
 #include <functional>
@@ -131,8 +132,23 @@ int main(int argc, char *argv[])
     ctx->setContextProperty(QStringLiteral("progressBackend"), client.progress());
     ctx->setContextProperty(QStringLiteral("settingsBackend"), client.settings());
     ctx->setContextProperty(QStringLiteral("reminderBackend"), client.reminder());
+#ifdef Q_OS_WIN
+    ctx->setContextProperty(QStringLiteral("wirdWindowsWidget"), true);
+#else
+    ctx->setContextProperty(QStringLiteral("wirdWindowsWidget"), false);
+#endif
 
     engine.loadFromModule("Wird", "Main");
+#ifdef Q_OS_WIN
+    if (!engine.rootObjects().isEmpty()) {
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        if (window && window->screen()) {
+            const QRect available = window->screen()->availableGeometry();
+            window->setPosition(QPoint(available.right() - window->width() - 23,
+                                       available.top() + 24));
+        }
+    }
+#endif
 #ifdef WIRD_ENABLE_DEV_TOOLS
     const QString screenshotDir = qEnvironmentVariable("WIRD_SCREENSHOT_DIR");
     if (!screenshotDir.isEmpty()) {
