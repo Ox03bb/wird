@@ -26,9 +26,9 @@ ctest --test-dir build --output-on-failure
 
 ### ملفات إصدارات المثبّت
 
-خيار التثبيت المباشر في `install.sh` ينزّل ملفًا مضغوطًا من أحدث إصدار في GitHub، بينما يبقى البناء من المصدر هو الخيار الافتراضي داخل سكربتات التكامل. يجب أن يحتوي الإصدار على ملف لكل تكامل ومعمارية مدعومة، بالاسم `wird-linux-<architecture>-<integration>.tar.gz`؛ القيم المدعومة حاليًا هي `x86_64` أو `aarch64` للمعمارية، و`plasma` أو `quickshell` للتكامل.
+عند دفع تغييرات إلى فرع `release`، يبني سير العمل `.github/workflows/release.yml` ملفات runtime وينشر إصدار GitHub تلقائيًا. يقرأ رقم الإصدار من `project(VERSION ...)` في `CMakeLists.txt` ويستخدم الوسم `v<version>`؛ حدّث رقم الإصدار في طلب السحب قبل دمج إصدار جديد. إذا كان الوسم موجودًا لإصدار آخر، يفشل سير العمل بدل استبداله.
 
-يجب أن يكون جذر الأرشيف جذر تثبيت CMake، وأن يحتوي على `libexec/wird/wird-daemon` وملفي `lib/qt6/qml/WirdClient/qmldir` و`lib/qt6/qml/WirdUI/qmldir`. لا ينشئ المستودع حاليًا ملفات الإصدارات هذه تلقائيًا.
+ينشر سير العمل حاليًا ملفات `x86_64` باسم `wird-linux-x86_64-plasma.tar.gz` و`wird-linux-x86_64-quickshell.tar.gz`. يجب أن يحتوي جذر كل أرشيف على `libexec/wird/wird-daemon` وملفي `lib/qt6/qml/WirdClient/qmldir` و`lib/qt6/qml/WirdUI/qmldir`. خيار التثبيت المباشر في `install.sh` يتحقق من وجود الملف المطابق في أحدث إصدار قبل بدء التثبيت. لا تُبنى ملفات `aarch64` تلقائيًا حاليًا.
 
 ### خيارات CMake
 

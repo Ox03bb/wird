@@ -60,6 +60,16 @@ wird_plasma_require_build_tools() {
 }
 
 wird_plasma_render_environment() {
+    local qml_path daemon_path_escaped
+    printf -v qml_path '%q' "$qml_import_path"
+    printf -v daemon_path_escaped '%q' "$daemon_path"
+    printf '# Managed by Wird Plasma integration; do not edit.\n'
+    printf 'export QML_IMPORT_PATH=%s${QML_IMPORT_PATH:+:$QML_IMPORT_PATH}\n' "$qml_path"
+    printf 'export QML2_IMPORT_PATH=%s${QML2_IMPORT_PATH:+:$QML2_IMPORT_PATH}\n' "$qml_path"
+    printf 'export WIRD_DAEMON_PATH=%s\n' "$daemon_path_escaped"
+}
+
+wird_plasma_render_legacy_environment() {
     local qml_path
     printf -v qml_path '%q' "$qml_import_path"
     printf '# Managed by Wird Plasma integration; do not edit.\n'
@@ -70,7 +80,8 @@ wird_plasma_render_environment() {
 wird_plasma_check_environment_file() {
     if [[ -e "$env_file" || -L "$env_file" ]]; then
         if [[ -L "$env_file" ]] \
-            || ! cmp -s "$env_file" <(wird_plasma_render_environment); then
+            || { ! cmp -s "$env_file" <(wird_plasma_render_environment) \
+                && ! cmp -s "$env_file" <(wird_plasma_render_legacy_environment); }; then
             printf 'Error: refusing to replace an unmanaged or modified file: %s\n' \
                 "$env_file" >&2
             return 1
@@ -80,12 +91,23 @@ wird_plasma_check_environment_file() {
 
 wird_plasma_write_environment_file() {
     mkdir -p -- "$env_dir"
+    local temporary_file
     if [[ -e "$env_file" ]]; then
         wird_plasma_check_environment_file
+        if cmp -s "$env_file" <(wird_plasma_render_environment); then
+            return
+        fi
+
+        temporary_file="$(mktemp -- "$env_dir/.wird-plasma.XXXXXX")"
+        wird_plasma_render_environment > "$temporary_file"
+        if ! mv -f -- "$temporary_file" "$env_file"; then
+            rm -f -- "$temporary_file"
+            printf 'Error: could not update Plasma environment file: %s\n' "$env_file" >&2
+            return 1
+        fi
         return
     fi
 
-    local temporary_file
     temporary_file="$(mktemp -- "$env_dir/.wird-plasma.XXXXXX")"
     wird_plasma_render_environment > "$temporary_file"
     if ! mv -n -- "$temporary_file" "$env_file"; then

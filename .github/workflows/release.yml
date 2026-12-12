@@ -1,0 +1,110 @@
+name: Publish release
+
+on:
+  push:
+    branches:
+      - release
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out release commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes ninja-build
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: 6.8.3
+          host: linux
+          target: desktop
+          arch: gcc_64
+
+      - name: Read version and check tag
+        id: version
+        run: |
+          version="$(sed -nE 's/^project\(wird VERSION ([^ )]+).*/\1/p' CMakeLists.txt | head -n 1)"
+          if [[ -z "$version" ]]; then
+            echo "::error::Could not read the project version from CMakeLists.txt"
+            exit 1
+          fi
+
+          tag="v$version"
+          tag_commit="$(git ls-remote origin "refs/tags/$tag^{}" | cut -f 1)"
+          if [[ -z "$tag_commit" ]]; then
+            tag_commit="$(git ls-remote origin "refs/tags/$tag" | cut -f 1)"
+          fi
+          if [[ -n "$tag_commit" && "$tag_commit" != "$GITHUB_SHA" ]]; then
+            echo "::error::Tag $tag already points to another commit. Bump project(VERSION ...) before merging another release."
+            exit 1
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Build Plasma runtime asset
+        run: |
+          cmake -S . -B build/release-plasma -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DBUILD_APP=OFF \
+            -DBUILD_DAEMON=ON \
+            -DBUILD_CLIENT=ON \
+            -DBUILD_WIDGET=OFF \
+            -DBUILD_PLASMA_WIDGET=ON \
+            -DWIRD_BUILD_TESTS=OFF
+          cmake --build build/release-plasma --parallel
+          DESTDIR="$PWD/stage/plasma" cmake --install build/release-plasma
+          mkdir -p release-assets
+          tar -C stage/plasma/usr -czf release-assets/wird-linux-x86_64-plasma.tar.gz lib libexec
+          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'libexec/wird/wird-daemon'
+          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'lib/qt6/qml/WirdClient/qmldir'
+          tar -tzf release-assets/wird-linux-x86_64-plasma.tar.gz | grep -Fxq 'lib/qt6/qml/WirdUI/qmldir'
+          test -x stage/plasma/usr/libexec/wird/wird-daemon
+
+      - name: Build Quickshell runtime asset
+        run: |
+          cmake -S . -B build/release-quickshell -G Ninja \
+            -DCMAKE_INSTALL_PREFIX=/usr \
+            -DCMAKE_INSTALL_LIBDIR=lib \
+            -DCMAKE_INSTALL_LIBEXECDIR=libexec \
+            -DBUILD_APP=OFF \
+            -DBUILD_DAEMON=ON \
+            -DBUILD_CLIENT=ON \
+            -DBUILD_WIDGET=ON \
+            -DBUILD_PLASMA_WIDGET=OFF \
+            -DWIRD_BUILD_TESTS=OFF
+          cmake --build build/release-quickshell --parallel
+          DESTDIR="$PWD/stage/quickshell" cmake --install build/release-quickshell
+          mkdir -p release-assets
+          tar -C stage/quickshell/usr -czf release-assets/wird-linux-x86_64-quickshell.tar.gz lib libexec
+          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'libexec/wird/wird-daemon'
+          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'lib/qt6/qml/WirdClient/qmldir'
+          tar -tzf release-assets/wird-linux-x86_64-quickshell.tar.gz | grep -Fxq 'lib/qt6/qml/WirdUI/qmldir'
+          test -x stage/quickshell/usr/libexec/wird/wird-daemon
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Wird ${{ steps.version.outputs.tag }}
+          generate_release_notes: true
+          files: release-assets/*.tar.gz
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          make_latest: true
