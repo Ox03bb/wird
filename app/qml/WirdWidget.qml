@@ -21,6 +21,19 @@ Item {
 
     property string view: "surahs"
     property string backView: "surahs"
+    property bool initialViewChosen: false
+
+    function chooseInitialView() {
+        if (initialViewChosen || loading || !connected)
+            return
+        initialViewChosen = true
+        if (store.totalRead > 0)
+            view = "ayah"
+    }
+
+    onConnectedChanged: chooseInitialView()
+    onLoadingChanged: chooseInitialView()
+    Component.onCompleted: chooseInitialView()
 
     function show(v) { view = v }
     function openSettings() {
