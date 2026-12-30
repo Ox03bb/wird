@@ -123,9 +123,18 @@ sed \
 has_resize_handler=0
 has_resize_width=0
 has_resize_height=0
+has_size_mode=0
 grep -Fq 'ResizeHandler {' "$widget_file" && has_resize_handler=1
 grep -Fq 'property real width: 420' "$config_file" && has_resize_width=1
 grep -Fq 'property real height: 680' "$config_file" && has_resize_height=1
+grep -Fq 'property string sizeMode: "3x2"' "$config_file" && has_size_mode=1
+# Stepped sizes and the older free-form resize are reversed by different patches.
+if (( has_size_mode )); then
+    has_resize_width=1
+    has_resize_height=1
+elif (( has_resize_handler )); then
+    resize_patch_file="$script_dir/patches/end4-pC-resize-free.patch"
+fi
 if (( has_resize_handler != has_resize_width || has_resize_handler != has_resize_height )); then
     printf 'Error: incomplete Wird resize integration; refusing to remove files.\n' >&2
     exit 1

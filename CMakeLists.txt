@@ -103,6 +103,7 @@ set(WIRD_QML
    app/qml/Txt.qml app/qml/Icon.qml app/qml/Ornament.qml app/qml/Meter.qml app/qml/Card.qml app/qml/FocusRing.qml
    app/qml/IconButton.qml app/qml/ActionButton.qml app/qml/ChoiceButton.qml app/qml/Stepper.qml
    app/qml/Field.qml app/qml/Scroll.qml app/qml/Toast.qml
+   app/qml/SizeModes.qml app/qml/CompactView.qml app/qml/MiniView.qml
 )
 set(WIRD_WIDGET_QML
    app/qml/WirdWidget.qml app/qml/Theme.qml app/qml/Format.qml
@@ -110,8 +111,9 @@ set(WIRD_WIDGET_QML
    app/qml/Txt.qml app/qml/Icon.qml app/qml/Ornament.qml app/qml/Meter.qml app/qml/Card.qml app/qml/FocusRing.qml
    app/qml/IconButton.qml app/qml/ActionButton.qml app/qml/ChoiceButton.qml app/qml/Stepper.qml
    app/qml/Field.qml app/qml/Scroll.qml app/qml/Toast.qml
+   app/qml/SizeModes.qml app/qml/CompactView.qml app/qml/MiniView.qml
 )
-set_source_files_properties(app/qml/Theme.qml app/qml/Format.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+set_source_files_properties(app/qml/Theme.qml app/qml/Format.qml app/qml/SizeModes.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(f IN LISTS WIRD_QML)
    get_filename_component(n ${f} NAME)
    set_source_files_properties(${f} PROPERTIES QT_RESOURCE_ALIAS ${n})

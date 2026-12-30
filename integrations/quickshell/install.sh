@@ -69,6 +69,8 @@ qml_import_path="$install_prefix/lib/qt6/qml"
 install_marker="$install_prefix/.wird-end4pc-install"
 patch_file="$script_dir/patches/end4-pC.patch"
 resize_patch_file="$script_dir/patches/end4-pC-resize.patch"
+free_resize_patch_file="$script_dir/patches/end4-pC-resize-free.patch"
+size_mode_property='property string sizeMode: "3x2"'
 shell_file="$config_dir/shell.qml"
 
 if [[ "$(uname -s)" != "Linux" ]]; then
@@ -92,7 +94,7 @@ if [[ ! -f "$patch_file" ]]; then
     printf 'Error: integration patch not found: %s\n' "$patch_file" >&2
     exit 1
 fi
-if [[ ! -f "$resize_patch_file" ]]; then
+if [[ ! -f "$resize_patch_file" || ! -f "$free_resize_patch_file" ]]; then
     printf 'Error: resize integration patch not found: %s\n' "$resize_patch_file" >&2
     exit 1
 fi
@@ -111,32 +113,63 @@ if grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file"; then
             printf 'Error: unexpected install marker: %s\n' "$install_marker" >&2
             exit 1
         fi
+        config_file="$config_dir/modules/common/Config.qml"
         if grep -Fq 'ResizeHandler {' "$widget_file" \
-            && grep -Fq 'property real width: 420' "$config_dir/modules/common/Config.qml" \
-            && grep -Fq 'property real height: 680' "$config_dir/modules/common/Config.qml"; then
-            printf 'Wird is already integrated and resizable in %s\n' "$config_dir"
+            && grep -Fq "$size_mode_property" "$config_file"; then
+            printf 'Wird is already integrated with stepped sizes in %s\n' "$config_dir"
             exit 0
         fi
 
         for relative_path in \
             modules/common/Config.qml \
             modules/ii/background/widgets/WirdDailyWidget.qml; do
-            if [[ -e "$config_dir/$relative_path.wird-resize-backup" \
-                || -L "$config_dir/$relative_path.wird-resize-backup" ]]; then
-                printf 'Error: resize backup already exists: %s\n' \
-                    "$config_dir/$relative_path.wird-resize-backup" >&2
+            if [[ -e "$config_dir/$relative_path.wird-sizes-backup" \
+                || -L "$config_dir/$relative_path.wird-sizes-backup" ]]; then
+                printf 'Error: size backup already exists: %s\n' \
+                    "$config_dir/$relative_path.wird-sizes-backup" >&2
                 exit 1
             fi
         done
-        if ! patch --dry-run --silent -p1 -d "$config_dir" < "$resize_patch_file"; then
-            printf 'Error: cannot safely add resizing to the existing Wird integration in %s.\n' "$config_dir" >&2
+
+        # Older installs have free-form resizing, which must be reversed first.
+        has_free_resize=0
+        if grep -Fq 'ResizeHandler {' "$widget_file"; then
+            has_free_resize=1
+        fi
+
+        preflight_dir="$(mktemp -d)"
+        trap 'rm -rf -- "$preflight_dir"' EXIT
+        for relative_path in \
+            modules/common/Config.qml \
+            modules/ii/background/widgets/WirdDailyWidget.qml; do
+            mkdir -p -- "$preflight_dir/$(dirname -- "$relative_path")"
+            cp -a -- "$config_dir/$relative_path" "$preflight_dir/$relative_path"
+        done
+        if { (( has_free_resize )) \
+                && ! patch --batch --reverse --silent -p1 -d "$preflight_dir" < "$free_resize_patch_file"; } \
+            || ! patch --batch --forward --silent -p1 -d "$preflight_dir" < "$resize_patch_file"; then
+            printf 'Error: cannot safely add stepped sizes to the Wird integration in %s.\n' "$config_dir" >&2
             printf 'No files were changed.\n' >&2
             exit 1
         fi
-        patch --batch --forward --backup --suffix=.wird-resize-backup \
-            -p1 -d "$config_dir" < "$resize_patch_file"
+
+        # The new widget needs a runtime that provides SizeModes.
         printf 'wird-end4pC-runtime-v1\n' > "$install_marker"
-        printf 'Wird resizing enabled. Restart Quickshell to load the updated widget.\n'
+        if ! grep -Fq 'SizeModes' "$qml_import_path/WirdUI/qmldir"; then
+            END4_CONFIG_DIR="$config_dir" BUILD_DIR="$build_dir" bash "$script_dir/update.sh"
+        fi
+        if ! grep -Fq 'SizeModes' "$qml_import_path/WirdUI/qmldir"; then
+            printf 'Error: the installed Wird runtime has no size modes; build from source instead.\n' >&2
+            exit 1
+        fi
+
+        for relative_path in \
+            modules/common/Config.qml \
+            modules/ii/background/widgets/WirdDailyWidget.qml; do
+            cp -a -- "$config_dir/$relative_path" "$config_dir/$relative_path.wird-sizes-backup"
+            cp -- "$preflight_dir/$relative_path" "$config_dir/$relative_path"
+        done
+        printf 'Wird stepped sizes enabled. Restart Quickshell to load the updated widget.\n'
         exit 0
     fi
     printf 'Error: found a partial Wird integration in %s; refusing to overwrite files.\n' "$config_dir" >&2
@@ -219,6 +252,11 @@ cmake --install "$build_dir"
 
 if [[ ! -x "$daemon_path" ]]; then
     printf 'Error: daemon was not installed as expected: %s\n' "$daemon_path" >&2
+    exit 1
+fi
+
+if ! grep -Fq 'SizeModes' "$qml_import_path/WirdUI/qmldir"; then
+    printf 'Error: the installed Wird runtime has no size modes; build from source instead.\n' >&2
     exit 1
 fi
 
