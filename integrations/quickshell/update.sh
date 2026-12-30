@@ -79,10 +79,7 @@ if [[ ! -f "$shell_file" || ! -x "$daemon_path" \
     exit 1
 fi
 if ! grep -Fq "WIRD_DAEMON_PATH=$daemon_path" "$shell_file" \
-    || ! grep -Fq "QML_IMPORT_PATH=$qml_import_path" "$shell_file" \
-    || ! grep -Fq 'ResizeHandler {' "$widget_file" \
-    || ! grep -Fq 'property real width: 420' "$config_file" \
-    || ! grep -Fq 'property real height: 680' "$config_file"; then
+    || ! grep -Fq "QML_IMPORT_PATH=$qml_import_path" "$shell_file"; then
     printf 'Error: Quickshell config does not match the installed Wird integration.\n' >&2
     printf 'Run install.sh to repair or upgrade the integration.\n' >&2
     exit 1
@@ -116,4 +113,7 @@ case "${WIRD_INSTALL_METHOD:-build}" in
         ;;
 esac
 
+if ! grep -Fq 'property string sizeMode: "3x2"' "$config_file"; then
+    printf 'This config has no stepped sizes yet; run install.sh to switch to stepped sizes.\n'
+fi
 printf 'Updated changed Wird files in %s. Restart Quickshell to load them.\n' "$config_dir"

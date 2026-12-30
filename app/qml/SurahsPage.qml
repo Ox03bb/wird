@@ -85,8 +85,8 @@ Item {
             Field {
                 id: search
                 Layout.fillWidth: true
-                placeholderText: "ابحث عن سورة بالاسم أو الرقم"
-                Accessible.name: placeholderText
+                placeholderText: width < 200 ? "ابحث…" : "ابحث عن سورة بالاسم أو الرقم"
+                Accessible.name: "ابحث عن سورة بالاسم أو الرقم"
                 onTextChanged: page.query = text
                 Keys.onEscapePressed: text = ""
             }

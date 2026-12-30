@@ -8,6 +8,7 @@ Item {
     signal finished()
     property var store
     property var quran
+    property bool showBack: true
 
     readonly property int surah: store.currentSurah
     readonly property int ayah: store.currentAyah
@@ -26,8 +27,11 @@ Item {
     readonly property int done: store.readCounts[surah - 1] || 0
     readonly property bool last: ayah === count
 
-    function next() { store.nextAyah(); flick.contentY = 0 }
-    function previous() { store.previousAyah(); flick.contentY = 0 }
+    function next() { store.nextAyah() }
+    function previous() { store.previousAyah() }
+    // Also covers a surah picked from the list beside the reader.
+    onSurahChanged: flick.contentY = 0
+    onAyahChanged: flick.contentY = 0
 
     Connections {
         target: store
@@ -49,6 +53,9 @@ Item {
             Layout.fillWidth: true
             IconButton {
                 iconName: "arrow-right"
+                // Hidden by opacity so the title stays centred.
+                opacity: page.showBack ? 1 : 0
+                enabled: page.showBack
                 Accessible.name: "العودة إلى قائمة السور"
                 onClicked: page.back()
             }
