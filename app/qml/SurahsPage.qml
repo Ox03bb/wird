@@ -8,6 +8,7 @@ Item {
     property var store
     property var quran
     property var settings
+    property bool showResume: true
 
     Connections {
         target: store
@@ -39,6 +40,7 @@ Item {
         // Resume card
         AbstractButton {
             id: resume
+            visible: page.showResume
             Layout.fillWidth: true
             implicitHeight: 64
             leftPadding: 16; rightPadding: 16; topPadding: 8; bottomPadding: 8

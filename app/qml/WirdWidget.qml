@@ -23,6 +23,7 @@ Item {
     readonly property bool compact: mode === "1x1" || mode === "1x2"
     readonly property bool split: mode === "2x3"
     readonly property bool full: mode === "3x2"
+    readonly property bool mini: mode === "mini"
 
     onErrorChanged: if (!loading && connected && error !== "") toast.show(error)
 
@@ -44,7 +45,7 @@ Item {
 
     function show(v) { view = v }
     // Reduced sizes have no stats or settings, so those fall back to the list.
-    readonly property string shownView: full || view === "ayah" ? view : "surahs"
+    readonly property string shownView: full || mini || view === "ayah" ? view : "surahs"
     readonly property bool ayahActive: split || mode === "1x2" || (!compact && shownView === "ayah")
     function openSettings() {
         if (view === "settings") { view = backView; return }
@@ -130,7 +131,7 @@ Item {
     Shortcut { sequences: ["Right"]; enabled: widget.ayahActive && store.currentAyah > 1; onActivated: ayahPage.previous() }
     Shortcut { sequences: ["Escape"]; enabled: widget.shownView === "settings" || (!widget.split && !widget.compact && widget.shownView === "ayah")
                onActivated: widget.view === "settings" ? widget.openSettings() : widget.show("surahs") }
-    Shortcut { sequences: ["Ctrl+,"]; enabled: widget.full; onActivated: widget.openSettings() }
+    Shortcut { sequences: ["Ctrl+,"]; enabled: widget.full || widget.mini; onActivated: widget.openSettings() }
 
     Item {
         id: root
@@ -141,8 +142,9 @@ Item {
         // Keep a comfortable reading width on large windows.
         Item {
             id: frame
-            width: Math.min(parent.width - 24, widget.split ? SizeModes.snapWidth3 : 560)
-            height: parent.height - 24
+            // The mini layout sets its own margins.
+            width: widget.mini ? parent.width : Math.min(parent.width - 24, widget.split ? SizeModes.snapWidth3 : 560)
+            height: parent.height - (widget.mini ? 8 : 24)
             anchors.centerIn: parent
             clip: true
 
@@ -160,6 +162,62 @@ Item {
                 anchors.fill: parent
                 visible: !widget.compact
                 spacing: 8
+
+                // Mini header: logo, then list, stats and settings
+                RowLayout {
+                    visible: widget.mini
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 13; Layout.rightMargin: 13
+                    Layout.topMargin: 6
+                    spacing: 0
+                    AbstractButton {
+                        implicitHeight: 30
+                        implicitWidth: logo.implicitWidth
+                        focusPolicy: Qt.StrongFocus
+                        onClicked: widget.show("ayah")
+                        Accessible.name: "العودة إلى الآية"
+                        contentItem: RowLayout {
+                            id: logo
+                            spacing: 6
+                            Ornament { size: 26; label: "" }
+                            Txt {
+                                text: "وِرْد"
+                                font.family: Theme.kufi; font.pixelSize: 19; font.weight: Font.Bold
+                                role: "orn"
+                            }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                    Repeater {
+                        model: [["surahs", "menu", "السور"], ["stats", "bars", "الإحصائيات"],
+                                ["settings", "sliders", "الإعدادات"]]
+                        delegate: AbstractButton {
+                            id: nav
+                            required property var modelData
+                            readonly property bool on: widget.view === modelData[0]
+                            implicitWidth: 30
+                            implicitHeight: 30
+                            focusPolicy: Qt.StrongFocus
+                            // Pressing the open page again goes back to the ayah.
+                            onClicked: widget.show(on ? "ayah" : modelData[0])
+                            Accessible.name: modelData[2]
+                            background: Rectangle {
+                                radius: 8
+                                color: nav.down ? Theme.track : "transparent"
+                                FocusRing { active: nav.visualFocus }
+                            }
+                            contentItem: Item {
+                                Icon {
+                                    anchors.centerIn: parent
+                                    name: nav.modelData[1]
+                                    strokeWidth: name === "bars" ? 3 : 2
+                                    size: 18
+                                    color: nav.on ? Theme.accent : Theme.muted
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // Header: logo, streak, settings
                 RowLayout {
@@ -257,6 +315,7 @@ Item {
                         Layout.preferredWidth: widget.split ? 260 : 1
                         Layout.fillHeight: true
                         visible: widget.split || widget.shownView === "surahs"
+                        showResume: !widget.mini
                         store: widget.store
                         quran: widget.quran
                         settings: widget.settings
@@ -267,12 +326,22 @@ Item {
                         Layout.fillWidth: true
                         Layout.preferredWidth: 1
                         Layout.fillHeight: true
-                        visible: widget.split || widget.shownView === "ayah"
+                        visible: widget.split || (!widget.mini && widget.shownView === "ayah")
                         showBack: !widget.split
                         store: widget.store
                         quran: widget.quran
                         onBack: widget.show("surahs")
                         onFinished: widget.show("surahs")
+                    }
+                    MiniView {
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        Layout.fillHeight: true
+                        visible: widget.mini && widget.shownView === "ayah"
+                        store: widget.store
+                        quran: widget.quran
+                        onNext: ayahPage.next()
+                        onPrevious: ayahPage.previous()
                     }
                     StatsPage {
                         Layout.fillWidth: true
@@ -300,7 +369,7 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.margins: 16
-                anchors.topMargin: widget.full ? 72 : 8
+                anchors.topMargin: widget.full ? 72 : widget.mini ? 40 : 8
                 onActivated: if (widget.view !== "ayah") widget.show("ayah")
             }
         }
